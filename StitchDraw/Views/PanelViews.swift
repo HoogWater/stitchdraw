@@ -143,9 +143,9 @@ struct SelectionControls: View {
 
     private var hint: String {
         if editor.floating != nil {
-            return "Sleep het geplakte stuk naar de juiste plek, spiegel of draai het, en kies Plaatsen. Lege hokjes worden niet overgenomen."
+            return "Sleep het stuk naar de juiste plek, spiegel of draai het, en kies Plaatsen. Lege hokjes worden niet overgenomen."
         }
-        return "Sleep over het patroon om een deel te selecteren. Kopieer het en plak het daarna; het geplakte stuk kun je verslepen, spiegelen en draaien."
+        return "Sleep over het patroon om een deel te selecteren. Sleep daarna binnen de selectie om hem te verplaatsen, of kopieer en plak hem."
     }
 
     @ViewBuilder

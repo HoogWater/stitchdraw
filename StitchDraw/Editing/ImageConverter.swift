@@ -1,6 +1,8 @@
 import Foundation
 import CoreGraphics
 import ImageIO
+import CoreImage
+import Vision
 
 /// Turns a photo into a chart: scales it to the requested number of stitches and
 /// reduces it to a limited palette (median cut followed by a few k-means passes).
@@ -22,32 +24,125 @@ enum ImageConverter {
         return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
     }
 
-    static func makePattern(from image: CGImage, columns: Int, colorCount: Int, craft: Craft, cellAspect: Double) -> Pattern? {
-        let cols = Pattern.clampDimension(columns)
+    /// How a picture is turned into a chart.
+    struct Options: Equatable {
+        enum Cleanup: String, CaseIterable, Identifiable {
+            case off, light, strong
+            var id: String { rawValue }
+            var title: String {
+                switch self {
+                case .off: return "Uit"
+                case .light: return "Licht"
+                case .strong: return "Sterk"
+                }
+            }
+        }
+
+        var columns = 60
+        var colorCount = 8
+        /// Use these colors (for example the yarns you have) instead of choosing new ones.
+        var fixedPalette: [PaletteEntry]?
+        /// -0.5 … 0.5
+        var brightness = 0.0
+        /// 0.5 … 2
+        var contrast = 1.0
+        /// 0 … 2
+        var saturation = 1.0
+        var cleanup = Cleanup.off
+    }
+
+    static func makePattern(from image: CGImage, options: Options, craft: Craft, cellAspect: Double) -> Pattern? {
+        let cols = Pattern.clampDimension(options.columns)
         let ratio = Double(image.height) / Double(max(image.width, 1))
         // Rows are taller or shorter than columns depending on the cell aspect ratio.
         let rows = Pattern.clampDimension(Int((Double(cols) * ratio * cellAspect).rounded()))
-        guard let pixels = samplePixels(of: image, width: cols, height: rows) else { return nil }
+        guard let sampled = samplePixels(of: image, width: cols, height: rows) else { return nil }
 
-        let (centers, assignment) = quantize(pixels, colorCount: colorCount)
-        var palette: [PaletteEntry] = []
-        for (i, c) in centers.enumerated() {
-            let symbol = i < Pattern.symbolCandidates.count ? Pattern.symbolCandidates[i] : "?"
-            palette.append(PaletteEntry(
-                name: "Kleur \(i + 1)",
-                color: RGBAColor(red: c.r / 255, green: c.g / 255, blue: c.b / 255),
-                symbol: symbol
-            ))
+        // Transparent cells (for example after removing the background) stay empty.
+        let opaque = sampled.indices.filter { sampled[$0].coverage >= 0.5 }
+        guard !opaque.isEmpty else { return nil }
+        let pixels = opaque.map { adjust(sampled[$0].color, options) }
+
+        let palette: [PaletteEntry]
+        let assignment: [Int]
+        if let fixed = options.fixedPalette, !fixed.isEmpty {
+            let centers = fixed.map { RGB(r: $0.color.red * 255, g: $0.color.green * 255, b: $0.color.blue * 255) }
+            palette = fixed
+            assignment = pixels.map { nearest($0, in: centers) }
+        } else {
+            let (centers, quantized) = quantize(pixels, colorCount: options.colorCount)
+            palette = centers.enumerated().map { i, c in
+                PaletteEntry(
+                    name: "Kleur \(i + 1)",
+                    color: RGBAColor(red: c.r / 255, green: c.g / 255, blue: c.b / 255),
+                    symbol: i < Pattern.symbolCandidates.count ? Pattern.symbolCandidates[i] : "?"
+                )
+            }
+            assignment = quantized
         }
+
+        var cells = Array(repeating: Pattern.emptyCell, count: cols * rows)
+        for (n, i) in opaque.enumerated() {
+            cells[i] = assignment[n]
+        }
+        switch options.cleanup {
+        case .off: break
+        case .light: removeStrayCells(&cells, width: cols, height: rows, maxSameNeighbours: 0)
+        case .strong: removeStrayCells(&cells, width: cols, height: rows, maxSameNeighbours: 1)
+        }
+
         var pattern = Pattern(craft: craft, width: cols, height: rows, palette: palette)
         pattern.cellAspect = cellAspect
-        pattern.colors = assignment
+        pattern.colors = cells
         return pattern
     }
 
-    /// Average color per cell. The image is first drawn at 4× the target size and
-    /// then box-averaged, which gives much cleaner results than direct downscaling.
-    static func samplePixels(of image: CGImage, width: Int, height: Int) -> [RGB]? {
+    /// Brightness, contrast and saturation, applied to a 0…255 color.
+    private static func adjust(_ p: RGB, _ options: Options) -> RGB {
+        guard options.brightness != 0 || options.contrast != 1 || options.saturation != 1 else { return p }
+        func clamp(_ v: Double) -> Double { min(max(v, 0), 255) }
+        let gray = 0.299 * p.r + 0.587 * p.g + 0.114 * p.b
+        func tone(_ v: Double) -> Double {
+            let saturated = gray + (v - gray) * options.saturation
+            return clamp((saturated - 127.5) * options.contrast + 127.5 + options.brightness * 255)
+        }
+        return RGB(r: tone(p.r), g: tone(p.g), b: tone(p.b))
+    }
+
+    /// Replaces cells that have at most `maxSameNeighbours` equal cells among their 8
+    /// neighbours by the most common neighbouring color, so single stray stitches disappear.
+    static func removeStrayCells(_ cells: inout [Int], width: Int, height: Int, maxSameNeighbours: Int) {
+        let source = cells
+        for y in 0..<height {
+            for x in 0..<width {
+                let c = source[y * width + x]
+                var same = 0
+                var tally: [Int: Int] = [:]
+                for dy in -1...1 {
+                    for dx in -1...1 where dx != 0 || dy != 0 {
+                        let nx = x + dx, ny = y + dy
+                        guard nx >= 0, ny >= 0, nx < width, ny < height else { continue }
+                        let n = source[ny * width + nx]
+                        if n == c { same += 1 } else { tally[n, default: 0] += 1 }
+                    }
+                }
+                guard same <= maxSameNeighbours,
+                      let best = tally.max(by: { $0.value < $1.value || ($0.value == $1.value && $0.key > $1.key) })
+                else { continue }
+                cells[y * width + x] = best.key
+            }
+        }
+    }
+
+    struct Sample {
+        var color: RGB
+        /// 0 (fully transparent) … 1 (opaque).
+        var coverage: Double
+    }
+
+    /// Average color and coverage per cell. The image is first drawn at 4× the target
+    /// size and then box-averaged, which gives much cleaner results than direct downscaling.
+    static func samplePixels(of image: CGImage, width: Int, height: Int) -> [Sample]? {
         let factor = 4
         let w = width * factor
         let h = height * factor
@@ -63,20 +158,19 @@ enum ImageConverter {
                 space: space,
                 bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
             ) else { return false }
-            // Transparent parts become white.
-            context.setFillColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1))
-            context.fill(CGRect(x: 0, y: 0, width: w, height: h))
             context.interpolationQuality = .high
             context.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
             return true
         }
         guard drawn else { return nil }
 
-        var result = [RGB](repeating: RGB(r: 0, g: 0, b: 0), count: width * height)
+        var result = [Sample](repeating: Sample(color: RGB(r: 0, g: 0, b: 0), coverage: 0), count: width * height)
         let samples = Double(factor * factor)
         for y in 0..<height {
             for x in 0..<width {
-                var r = 0.0, g = 0.0, b = 0.0
+                // Colors are premultiplied by alpha, so dividing by the summed alpha
+                // gives the average color of the visible part.
+                var r = 0.0, g = 0.0, b = 0.0, a = 0.0
                 for dy in 0..<factor {
                     let rowStart = (y * factor + dy) * w * 4
                     for dx in 0..<factor {
@@ -84,9 +178,13 @@ enum ImageConverter {
                         r += Double(buffer[i])
                         g += Double(buffer[i + 1])
                         b += Double(buffer[i + 2])
+                        a += Double(buffer[i + 3])
                     }
                 }
-                result[y * width + x] = RGB(r: r / samples, g: g / samples, b: b / samples)
+                let color = a > 0
+                    ? RGB(r: min(r / a * 255, 255), g: min(g / a * 255, 255), b: min(b / a * 255, 255))
+                    : RGB(r: 255, g: 255, b: 255)
+                result[y * width + x] = Sample(color: color, coverage: a / (255 * samples))
             }
         }
         return result
@@ -202,5 +300,33 @@ enum ImageConverter {
             }
         }
         return best
+    }
+
+    // MARK: Background removal
+
+    enum BackgroundError: Error {
+        case noSubject
+        case failed
+    }
+
+    /// Cuts out the main subject(s) of a photo (Vision), cropped to the subject, with a
+    /// transparent background.
+    static func removeBackground(from image: CGImage) throws -> CGImage {
+        let request = VNGenerateForegroundInstanceMaskRequest()
+        let handler = VNImageRequestHandler(cgImage: image, options: [:])
+        try handler.perform([request])
+        guard let observation = request.results?.first, !observation.allInstances.isEmpty else {
+            throw BackgroundError.noSubject
+        }
+        let buffer = try observation.generateMaskedImage(
+            ofInstances: observation.allInstances,
+            from: handler,
+            croppedToInstancesExtent: true
+        )
+        let masked = CIImage(cvPixelBuffer: buffer)
+        guard let result = CIContext().createCGImage(masked, from: masked.extent) else {
+            throw BackgroundError.failed
+        }
+        return result
     }
 }

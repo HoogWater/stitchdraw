@@ -56,6 +56,7 @@ struct PatternClip: Equatable {
             colors[start..<(start + width)].reverse()
             stitches[start..<(start + width)].reverse()
         }
+        stitches = stitches.map(StitchSymbol.mirroredHorizontally)
     }
 
     mutating func flipVertically() {
@@ -89,10 +90,13 @@ struct PatternClip: Equatable {
     }
 }
 
-/// A pasted piece that floats above the pattern until it is placed.
+/// A pasted (or lifted) piece that floats above the pattern until it is placed.
 struct FloatingClip: Equatable {
     var clip: PatternClip
     var origin: GridPoint
+    /// When the piece was picked up from the pattern itself (to move it), the area it
+    /// came from. That area shows as empty while moving and is cleared on placing.
+    var liftedFrom: GridRect?
 
     var rect: GridRect {
         GridRect(x: origin.x, y: origin.y, width: clip.width, height: clip.height)
@@ -193,6 +197,16 @@ extension Pattern {
     func stamped(_ clip: PatternClip, at origin: GridPoint) -> Pattern {
         var copy = self
         copy.stamp(clip, at: origin)
+        return copy
+    }
+
+    /// The pattern as it will be once the floating piece is placed.
+    func placing(_ floating: FloatingClip) -> Pattern {
+        var copy = self
+        if let source = floating.liftedFrom {
+            copy.clear(source)
+        }
+        copy.stamp(floating.clip, at: floating.origin)
         return copy
     }
 }

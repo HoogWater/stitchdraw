@@ -150,6 +150,23 @@ enum StitchSymbol: Int, Codable, CaseIterable, Identifiable {
         }
     }
 
+    /// The symbol to use when a chart is flipped horizontally: stitches that lean
+    /// or cross to one side swap with their counterpart.
+    var mirroredHorizontally: StitchSymbol {
+        switch self {
+        case .cableRight: return .cableLeft
+        case .cableLeft: return .cableRight
+        case .knitTwoTogether: return .slipSlipKnit
+        case .slipSlipKnit: return .knitTwoTogether
+        default: return self
+        }
+    }
+
+    /// Mirrors a stored stitch value (`Pattern.emptyCell` and unknown values stay as they are).
+    static func mirroredHorizontally(_ raw: Int) -> Int {
+        StitchSymbol(rawValue: raw)?.mirroredHorizontally.rawValue ?? raw
+    }
+
     static func symbols(for craft: Craft) -> [StitchSymbol] {
         switch craft {
         case .knitting:

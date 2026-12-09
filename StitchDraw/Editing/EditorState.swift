@@ -181,7 +181,16 @@ final class EditorState {
                 floating = nil
                 selectDrag = .selecting(start: point)
                 selection = GridRect(from: point, to: point)
-                return pattern.stamped(piece.clip, at: piece.origin)
+                return pattern.placing(piece)
+            }
+            // Dragging inside the selection picks it up to move it.
+            if let rect = selection?.clamped(width: pattern.width, height: pattern.height),
+               rect.contains(point),
+               let clip = pattern.clip(in: rect) {
+                floating = FloatingClip(clip: clip, origin: rect.origin, liftedFrom: rect)
+                selection = nil
+                selectDrag = .moving(start: point, origin: rect.origin)
+                return nil
             }
             selectDrag = .selecting(start: point)
             selection = GridRect(from: point, to: point)

@@ -174,6 +174,7 @@ struct Pattern: Codable, Equatable {
             colors[start..<(start + width)].reverse()
             stitches[start..<(start + width)].reverse()
         }
+        stitches = stitches.map(StitchSymbol.mirroredHorizontally)
     }
 
     mutating func flipVertically() {

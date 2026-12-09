@@ -24,7 +24,7 @@ struct PatternCanvasArea: View {
 
     var body: some View {
         let base = editor.draft ?? pattern
-        let shown = editor.floating.map { base.stamped($0.clip, at: $0.origin) } ?? base
+        let shown = editor.floating.map { base.placing($0) } ?? base
         let layout = GridLayout(pattern: shown, cellWidth: editor.cellWidth)
 
         GeometryReader { geometry in

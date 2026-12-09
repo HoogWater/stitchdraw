@@ -35,7 +35,7 @@ struct SelectionActions {
     func cut() {
         if let floating = editor.floating {
             clipboard.clip = floating.clip
-            editor.floating = nil
+            discard(floating)
         } else if let rect = selectedRect {
             clipboard.clip = pattern.wrappedValue.clip(in: rect)
             pattern.wrappedValue.clear(rect)
@@ -68,8 +68,8 @@ struct SelectionActions {
     }
 
     func deleteSelection() {
-        if editor.floating != nil {
-            editor.floating = nil
+        if let floating = editor.floating {
+            discard(floating)
         } else if let rect = selectedRect {
             pattern.wrappedValue.clear(rect)
         }
@@ -107,16 +107,24 @@ struct SelectionActions {
     func place() {
         guard let floating = editor.floating else { return }
         editor.floating = nil
-        var updated = pattern.wrappedValue
-        updated.stamp(floating.clip, at: floating.origin)
+        let updated = pattern.wrappedValue.placing(floating)
         pattern.wrappedValue = updated
         editor.selection = floating.rect.clamped(width: updated.width, height: updated.height)
     }
 
-    /// Drops the floating piece, or else clears the selection.
+    /// Removes a floating piece for good: a lifted piece leaves its old area empty.
+    private func discard(_ floating: FloatingClip) {
+        editor.floating = nil
+        if let source = floating.liftedFrom {
+            pattern.wrappedValue.clear(source)
+        }
+    }
+
+    /// Drops the floating piece (a lifted piece goes back where it was), or else clears the selection.
     func cancel() {
-        if editor.floating != nil {
+        if let floating = editor.floating {
             editor.floating = nil
+            editor.selection = floating.liftedFrom
         } else {
             editor.selection = nil
         }
@@ -143,8 +151,16 @@ import AppKit
 /// working on the text; otherwise they act on the pattern selection.
 struct SelectionCommands: Commands {
     @FocusedValue(\.selectionActions) private var actions
+    @FocusedValue(\.importImageAction) private var importImage
 
     var body: some Commands {
+        CommandGroup(after: .importExport) {
+            Button("Afbeelding importeren…") {
+                importImage?.perform()
+            }
+            .keyboardShortcut("i", modifiers: [.command, .shift])
+            .disabled(importImage == nil)
+        }
         CommandGroup(replacing: .pasteboard) {
             Button("Knippen") {
                 perform(#selector(NSText.cut(_:))) { $0.cut() }

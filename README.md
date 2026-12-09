@@ -8,14 +8,14 @@ Eén SwiftUI-codebase voor **Mac**, **iPad** en **iPhone**. Ontwerpen worden als
 - **Raster-editor** met in- en uitzoomen (knijpen op iPad/iPhone, trackpad op de Mac)
 - **Gereedschap:** selecteren, potlood, gum, vullen, lijn, rechthoek, gevulde rechthoek, pipet, steeksymbolen, verschuiven (iPad/iPhone)
 - **Spiegelen tijdens tekenen** (symmetrisch tekenen rond het midden)
-- **Selecteren, kopiëren en plakken:** selecteer een deel van het patroon, knip/kopieer het (⌘X/⌘C) en plak het (⌘V) als los stuk dat je kunt verslepen, horizontaal/verticaal spiegelen of draaien voordat je het plaatst. Werkt ook tussen verschillende patronen.
+- **Selecteren, kopiëren en plakken:** selecteer een deel van het patroon, knip/kopieer het (⌘X/⌘C) en plak het (⌘V) als los stuk dat je kunt verslepen, horizontaal/verticaal spiegelen of draaien voordat je het plaatst. Sleep binnen een selectie om hem te verplaatsen. Werkt ook tussen verschillende patronen. Bij horizontaal spiegelen wisselen kabels en minderingen van richting.
 - **Technieken:** breien, haken, kruissteek, kralen, pixel/overig
   - Breien: bredere steken (instelbare verhouding), nummering van rechtsonder
   - Haken & breien: steeksymbolen (recht, averecht, omslag, minderingen, kabels, losse, vaste, stokjes …)
   - Kruissteek: symboolweergave per kleur
   - Kralen: ronde cellen
 - **Kleurenpalet:** kleuren toevoegen, hernoemen, symbool kiezen, verwijderen; overzicht met aantal steken per kleur
-- **Foto omzetten naar patroon:** kies breedte in steken en aantal kleuren (kleurreductie met median cut + k-means)
+- **Foto omzetten naar patroon** (Patroon-menu, Archief › Afbeelding importeren… ⇧⌘I, of sleep een afbeelding op het venster): kies breedte in steken en aantal kleuren (median cut + k-means) of gebruik alleen de kleuren uit je eigen palet; achtergrond automatisch verwijderen, helderheid/contrast/verzadiging, losse steken opruimen
 - **Afmetingen wijzigen**, horizontaal/verticaal spiegelen, draaien, ongebruikte kleuren opruimen
 - **Volgmodus:** rij voor rij werken, met per rij hoeveel steken van welke kleur (in leesrichting). De huidige rij wordt in het bestand bewaard en synchroniseert dus mee.
 - **Export** als PNG of PDF met titel, rijnummers en kleurenlegenda

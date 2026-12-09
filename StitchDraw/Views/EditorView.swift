@@ -20,6 +20,8 @@ struct EditorView: View {
     @State private var showExporter = false
     @State private var showClearConfirmation = false
     @State private var exportFailed = false
+    /// An image dropped onto the window, handed to the import sheet.
+    @State private var droppedImage: Data?
 
     @Environment(\.undoManager) private var undoManager
     #if os(iOS)
@@ -51,6 +53,7 @@ struct EditorView: View {
                 }
             }
         }
+        .onDrop(of: [.image, .fileURL], isTargeted: nil, perform: handleDrop)
         .toolbar { toolbarContent }
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
@@ -60,7 +63,12 @@ struct EditorView: View {
             case .settings:
                 PatternSettingsView(pattern: $document.pattern)
             case .importImage:
-                ImageImportView(craft: document.pattern.craft, cellAspect: document.pattern.cellAspect) { imported in
+                ImageImportView(
+                    craft: document.pattern.craft,
+                    cellAspect: document.pattern.cellAspect,
+                    currentPalette: document.pattern.palette,
+                    initialImageData: droppedImage
+                ) { imported in
                     var newPattern = imported
                     newPattern.notes = document.pattern.notes
                     newPattern.gridMajorEvery = document.pattern.gridMajorEvery
@@ -106,6 +114,38 @@ struct EditorView: View {
             editor.floating = nil
         }
         .focusedSceneValue(\.selectionActions, selectionActions)
+        .focusedSceneValue(\.importImageAction, ImportImageAction { openImageImport() })
+        .onChange(of: activeSheet) { _, sheet in
+            if sheet == nil { droppedImage = nil }
+        }
+    }
+
+    private func openImageImport(with data: Data? = nil) {
+        droppedImage = data
+        activeSheet = .importImage
+    }
+
+    /// Accepts an image (or image file) dragged onto the window and opens the import sheet.
+    private func handleDrop(_ providers: [NSItemProvider]) -> Bool {
+        guard let provider = providers.first else { return false }
+        let open: @Sendable (Data?) -> Void = { data in
+            guard let data else { return }
+            Task { @MainActor in openImageImport(with: data) }
+        }
+        if provider.hasItemConformingToTypeIdentifier(UTType.image.identifier) {
+            provider.loadDataRepresentation(forTypeIdentifier: UTType.image.identifier) { data, _ in
+                open(data)
+            }
+            return true
+        }
+        if provider.canLoadObject(ofClass: URL.self) {
+            _ = provider.loadObject(ofClass: URL.self) { url, _ in
+                guard let url, let type = UTType(filenameExtension: url.pathExtension), type.conforms(to: .image) else { return }
+                open(try? Data(contentsOf: url))
+            }
+            return true
+        }
+        return false
     }
 
     private var selectionActions: SelectionActions {
@@ -180,7 +220,7 @@ struct EditorView: View {
                 Label("Instellingen en afmetingen…", systemImage: "slider.horizontal.3")
             }
             Button {
-                activeSheet = .importImage
+                openImageImport()
             } label: {
                 Label("Afbeelding importeren…", systemImage: "photo")
             }
@@ -242,5 +282,21 @@ struct EditorView: View {
         exportType = type
         exportFile = ExportFile(data: data)
         showExporter = true
+    }
+}
+
+/// Opens the image import sheet of the active window (File menu).
+struct ImportImageAction {
+    let perform: () -> Void
+}
+
+struct ImportImageActionKey: FocusedValueKey {
+    typealias Value = ImportImageAction
+}
+
+extension FocusedValues {
+    var importImageAction: ImportImageAction? {
+        get { self[ImportImageActionKey.self] }
+        set { self[ImportImageActionKey.self] = newValue }
     }
 }

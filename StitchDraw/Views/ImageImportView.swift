@@ -7,23 +7,48 @@ import UniformTypeIdentifiers
 struct ImageImportView: View {
     let craft: Craft
     let cellAspect: Double
+    /// The current pattern's colors, for "use my colors".
+    let currentPalette: [PaletteEntry]
+    /// An image dropped onto the editor, loaded right away.
+    var initialImageData: Data?
     let onImport: (Pattern) -> Void
+
+    private enum ColorMode: String, CaseIterable, Identifiable {
+        case automatic, mine
+        var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .automatic: return "Automatisch"
+            case .mine: return "Mijn kleuren"
+            }
+        }
+    }
 
     @Environment(\.dismiss) private var dismiss
     @State private var photoItem: PhotosPickerItem?
     @State private var showFileImporter = false
     @State private var sourceImage: CGImage?
+    /// `sourceImage` with the background removed, computed once per image.
+    @State private var subjectImage: CGImage?
     @State private var imageVersion = 0
-    @State private var columns = 60
-    @State private var colorCount = 8
+    @State private var options = ImageConverter.Options()
+    @State private var colorMode = ColorMode.automatic
+    @State private var removeBackground = false
     @State private var preview: Pattern?
     @State private var isWorking = false
     @State private var errorMessage: String?
+    @State private var backgroundMessage: String?
 
     private struct Parameters: Equatable {
-        let columns: Int
-        let colors: Int
+        let options: ImageConverter.Options
+        let removeBackground: Bool
         let imageVersion: Int
+    }
+
+    private var effectiveOptions: ImageConverter.Options {
+        var result = options
+        result.fixedPalette = colorMode == .mine ? currentPalette : nil
+        return result
     }
 
     var body: some View {
@@ -44,20 +69,58 @@ struct ImageImportView: View {
                 }
 
                 Section {
-                    Stepper("Breedte: \(columns) steken", value: $columns, in: 5...300, step: 5)
-                    Stepper("Aantal kleuren: \(colorCount)", value: $colorCount, in: 2...40)
+                    Stepper("Breedte: \(options.columns) steken", value: $options.columns, in: 5...300, step: 5)
+                    Picker("Kleuren", selection: $colorMode) {
+                        ForEach(ColorMode.allCases) { mode in
+                            Text(mode.title).tag(mode)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    if colorMode == .automatic {
+                        Stepper("Aantal kleuren: \(options.colorCount)", value: $options.colorCount, in: 2...40)
+                    }
                     if let preview {
-                        Text("Resultaat: \(preview.width) × \(preview.height) steken, \(preview.palette.count) kleuren")
+                        Text("Resultaat: \(preview.width) × \(preview.height) steken, \(preview.usageCounts().filter { $0 > 0 }.count) kleuren")
                             .foregroundStyle(.secondary)
                     }
                 } header: {
                     Text("Omzetten")
                 } footer: {
-                    Text("Het huidige patroon wordt vervangen. Dit kun je ongedaan maken.")
+                    if colorMode == .mine {
+                        Text("Gebruikt alleen de \(currentPalette.count) kleuren uit het palet van dit patroon, bijvoorbeeld de garens die je hebt.")
+                    } else {
+                        Text("Het huidige patroon wordt vervangen. Dit kun je ongedaan maken.")
+                    }
+                }
+
+                Section {
+                    Toggle("Achtergrond verwijderen", isOn: $removeBackground)
+                    if let backgroundMessage {
+                        Text(backgroundMessage).foregroundStyle(.orange)
+                    }
+                    Picker("Losse steken opruimen", selection: $options.cleanup) {
+                        ForEach(ImageConverter.Options.Cleanup.allCases) { level in
+                            Text(level.title).tag(level)
+                        }
+                    }
+                    slider("Helderheid", value: $options.brightness, in: -0.5...0.5)
+                    slider("Contrast", value: $options.contrast, in: 0.5...2)
+                    slider("Verzadiging", value: $options.saturation, in: 0...2)
+                    Button("Aanpassingen herstellen") {
+                        options.brightness = 0
+                        options.contrast = 1
+                        options.saturation = 1
+                        options.cleanup = .off
+                    }
+                    .disabled(options.brightness == 0 && options.contrast == 1 && options.saturation == 1 && options.cleanup == .off)
+                } header: {
+                    Text("Bewerken")
+                } footer: {
+                    Text("Achtergrond verwijderen werkt het best bij foto's met een duidelijk onderwerp; het patroon wordt dan bijgesneden tot het onderwerp.")
                 }
 
                 Section("Voorbeeld") {
-                    if isWorking {
+                    if isWorking && preview == nil {
                         HStack {
                             Spacer()
                             ProgressView()
@@ -65,6 +128,7 @@ struct ImageImportView: View {
                         }
                     } else if let preview {
                         previewView(preview)
+                            .opacity(isWorking ? 0.5 : 1)
                     } else {
                         Text("Kies eerst een afbeelding.")
                             .foregroundStyle(.secondary)
@@ -107,13 +171,25 @@ struct ImageImportView: View {
                 guard let item else { return }
                 Task { await loadPhoto(item) }
             }
-            .task(id: Parameters(columns: columns, colors: colorCount, imageVersion: imageVersion)) {
+            .onAppear {
+                if let initialImageData, sourceImage == nil {
+                    setImage(initialImageData)
+                }
+            }
+            .task(id: Parameters(options: effectiveOptions, removeBackground: removeBackground, imageVersion: imageVersion)) {
                 await regenerate()
             }
         }
         #if os(macOS)
-        .frame(minWidth: 480, minHeight: 640)
+        .frame(minWidth: 500, minHeight: 720)
         #endif
+    }
+
+    private func slider(_ title: String, value: Binding<Double>, in range: ClosedRange<Double>) -> some View {
+        LabeledContent(title) {
+            Slider(value: value, in: range)
+                .frame(minWidth: 160)
+        }
     }
 
     private func previewView(_ pattern: Pattern) -> some View {
@@ -144,6 +220,8 @@ struct ImageImportView: View {
     private func setImage(_ data: Data) {
         if let image = ImageConverter.cgImage(from: data) {
             sourceImage = image
+            subjectImage = nil
+            backgroundMessage = nil
             imageVersion += 1
             errorMessage = nil
         } else {
@@ -152,23 +230,49 @@ struct ImageImportView: View {
     }
 
     private func regenerate() async {
-        guard let image = sourceImage else {
+        guard let source = sourceImage else {
             preview = nil
             return
         }
         isWorking = true
-        let columns = self.columns
-        let colors = self.colorCount
+        // Wait briefly so dragging a slider doesn't start a conversion for every step.
+        try? await Task.sleep(for: .milliseconds(150))
+        guard !Task.isCancelled else { return }
+
+        var image = source
+        if removeBackground {
+            if let subject = subjectImage {
+                image = subject
+            } else if backgroundMessage == nil {
+                let result = await Task.detached(priority: .userInitiated) {
+                    try? ImageConverter.removeBackground(from: source)
+                }.value
+                guard !Task.isCancelled else { return }
+                if let result {
+                    subjectImage = result
+                    backgroundMessage = nil
+                    image = result
+                } else {
+                    backgroundMessage = "Er is geen duidelijk onderwerp gevonden; de hele afbeelding wordt gebruikt."
+                }
+            }
+        } else {
+            backgroundMessage = nil
+        }
+
+        let options = effectiveOptions
         let craft = self.craft
         let aspect = self.cellAspect
         let result = await Task.detached(priority: .userInitiated) {
-            ImageConverter.makePattern(from: image, columns: columns, colorCount: colors, craft: craft, cellAspect: aspect)
+            ImageConverter.makePattern(from: image, options: options, craft: craft, cellAspect: aspect)
         }.value
         guard !Task.isCancelled else { return }
         preview = result
         isWorking = false
         if result == nil {
             errorMessage = "De afbeelding kon niet worden omgezet."
+        } else {
+            errorMessage = nil
         }
     }
 }
