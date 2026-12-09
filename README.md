@@ -25,26 +25,29 @@ Eén SwiftUI-codebase voor **Mac**, **iPad** en **iPhone**. Ontwerpen worden als
 - Xcode 16 of nieuwer (het project gebruikt "synchronized folders": nieuwe bestanden in `StitchDraw/` worden automatisch meegenomen)
 - macOS 14 Sonoma of nieuwer, iOS/iPadOS 17 of nieuwer
 
-## Starten
+## Starten (gratis Apple-account)
 
-1. Open `StitchDraw.xcodeproj` in Xcode.
-2. Kies bij het target **StitchDraw → Signing & Capabilities** je eigen *Team*.
-3. Pas zo nodig de **Bundle Identifier** aan (nu `nl.hoogwater.stitchdraw`).
-4. Kies als bestemming *My Mac*, een iPad, een iPhone of een simulator en druk op ▶︎.
+1. Open `StitchDraw.xcodeproj` in Xcode en log in via **Xcode › Settings › Accounts** met je Apple-account.
+2. Kies bij het target **StitchDraw → Signing & Capabilities** als *Team* je **Personal Team**.
+3. Verander de **Bundle Identifier** in iets unieks, bijv. `com.<jouwnaam>.stitchdraw`. Een gratis account kan `nl.hoogwater.stitchdraw` alleen gebruiken als niemand anders die al heeft geclaimd.
+4. Kies als bestemming *My Mac*, of sluit je iPhone/iPad aan en kies die. Druk op ▶︎.
+5. Op iPhone/iPad de eerste keer: zet **Instellingen › Privacy en beveiliging › Ontwikkelaarsmodus** aan en vertrouw je ontwikkelaarsprofiel onder **Instellingen › Algemeen › VPN en apparaatbeheer**.
 
-### iCloud instellen
+Beperkingen van een gratis account (Personal Team):
 
-De app gebruikt **iCloud Documents** (iCloud Drive). Daarvoor is een betaald Apple Developer-account nodig.
+- Op iPhone/iPad werkt de app **7 dagen**; daarna opnieuw installeren vanuit Xcode (je patronen blijven bewaard). Maximaal 3 eigen apps per apparaat.
+- **Geen iCloud-capability**: de app heeft dan geen eigen map in iCloud Drive. Je kunt patronen wel gewoon in een map in iCloud Drive bewaren via de documentbrowser (iPhone/iPad) of het bewaarvenster (Mac); ze synchroniseren dan ook tussen je apparaten.
+- **Geen notarisatie**: de macOS-download in de releases blijft ad-hoc ondertekend.
 
-1. In **Signing & Capabilities** staat de capability *iCloud* met *iCloud Documents* aangevinkt en container `iCloud.nl.hoogwater.stitchdraw`.
-2. Als je de bundle identifier wijzigt, pas dan de container aan in:
-   - `Config/StitchDraw.entitlements`
-   - `Config/Info.plist` (sleutel `NSUbiquitousContainers`)
-3. Klik in Xcode bij de iCloud-capability op het ververs-icoon zodat de container in je developer-account wordt aangemaakt.
+### iCloud-container aanzetten (betaald Apple Developer Program)
 
-Daarna verschijnt in iCloud Drive een map **StitchDraw**. Op iPhone en iPad opent de app direct de documentbrowser waar je die map ziet; op de Mac kies je bij *Bewaar* de map iCloud Drive › StitchDraw. Alles wat daar staat wordt automatisch geback-upt en gesynchroniseerd.
+Standaard staan de iCloud-entitlements uit, zodat het project met een gratis account bouwt. Met een betaald account:
 
-**Zonder betaald account?** Verwijder dan in *Signing & Capabilities* de iCloud-capability (of maak `CODE_SIGN_ENTITLEMENTS` leeg). De app werkt dan gewoon met lokale bestanden; je kunt ze nog steeds handmatig in iCloud Drive bewaren via de bestandskiezer.
+1. Zet in de build settings `CODE_SIGN_ENTITLEMENTS` op `Config/StitchDraw.entitlements` (of voeg in *Signing & Capabilities* de capability *iCloud* › *iCloud Documents* toe).
+2. Container is `iCloud.nl.hoogwater.stitchdraw`. Bij een andere bundle identifier pas je die aan in `Config/StitchDraw.entitlements` en `Config/Info.plist` (sleutel `NSUbiquitousContainers`).
+3. Klik bij de iCloud-capability op het ververs-icoon zodat de container in je account wordt aangemaakt.
+
+Daarna verschijnt in iCloud Drive een eigen map **StitchDraw**, die op iPhone en iPad direct in de documentbrowser staat.
 
 ## Downloaden voor macOS (releases)
 
@@ -59,7 +62,7 @@ git push origin v0.2.0
 
 Of handmatig via **Actions › Release macOS › Run workflow**. Zonder het vinkje *publish* wordt alleen een test-build gemaakt, die je onder de run als artifact kunt downloaden.
 
-Deze builds zijn ad-hoc ondertekend en niet genotariseerd. De eerste keer openen gaat via *Systeeminstellingen › Privacy en beveiliging › Open toch* (macOS 15) of rechtsklik › Open (macOS 14). De app-eigen iCloud-container zit niet in deze builds; bewaren in iCloud Drive via het bewaarvenster werkt wel. Voor een volledig ondertekende en genotariseerde versie met iCloud-container is een Apple Developer-account (Developer ID-certificaat) nodig.
+Deze builds zijn ad-hoc ondertekend en niet genotariseerd. De eerste keer openen gaat via *Systeeminstellingen › Privacy en beveiliging › Open toch* (macOS 15) of rechtsklik › Open (macOS 14). De app-eigen iCloud-container zit niet in deze builds; bewaren in iCloud Drive via het bewaarvenster werkt wel. Voor een volledig ondertekende en genotariseerde versie met iCloud-container is een betaald Apple Developer Program-lidmaatschap (Developer ID-certificaat) nodig; een gratis account is daarvoor niet genoeg.
 
 ## Bediening
 
