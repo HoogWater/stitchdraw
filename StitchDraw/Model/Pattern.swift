@@ -47,7 +47,7 @@ struct Pattern: Codable, Equatable {
     var progressRow: Int?
     var notes: String
 
-    init(craft: Craft = .knitting, width: Int = 40, height: Int = 40, palette: [PaletteEntry] = Pattern.defaultPalette) {
+    init(craft: Craft = .crochet, width: Int = 40, height: Int = 40, palette: [PaletteEntry] = Pattern.defaultPalette) {
         let w = Pattern.clampDimension(width)
         let h = Pattern.clampDimension(height)
         self.craft = craft

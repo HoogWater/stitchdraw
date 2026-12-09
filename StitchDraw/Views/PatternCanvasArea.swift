@@ -34,8 +34,10 @@ struct PatternCanvasArea: View {
                     highlightRow: editor.isTracking ? shown.trackingY : nil
                 )
                 .contentShape(Rectangle())
-                .gesture(drawGesture(layout: layout), including: drawingEnabled ? .all : .none)
-                .gesture(trackingTap(layout: layout), including: editor.isTracking ? .all : .none)
+                // Note: `.none` would also disable every gesture *inside* the view, including
+                // the draw gesture attached just before; `.subviews` only disables this one.
+                .gesture(drawGesture(layout: layout), including: drawingEnabled ? .all : .subviews)
+                .gesture(trackingTap(layout: layout), including: editor.isTracking ? .all : .subviews)
                 .padding(24)
                 .frame(minWidth: geometry.size.width, minHeight: geometry.size.height)
             }
