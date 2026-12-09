@@ -1,0 +1,226 @@
+import SwiftUI
+import UniformTypeIdentifiers
+
+private enum EditorSheet: String, Identifiable {
+    case settings
+    case importImage
+    var id: String { rawValue }
+}
+
+/// Main window for one pattern document.
+@MainActor
+struct EditorView: View {
+    @Binding var document: PatternDocument
+    let title: String
+
+    @State private var editor = EditorState()
+    @State private var activeSheet: EditorSheet?
+    @State private var exportFile: ExportFile?
+    @State private var exportType: UTType = .png
+    @State private var showExporter = false
+    @State private var showClearConfirmation = false
+    @State private var exportFailed = false
+
+    @Environment(\.undoManager) private var undoManager
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    #endif
+
+    private var isCompact: Bool {
+        #if os(iOS)
+        return horizontalSizeClass == .compact
+        #else
+        return false
+        #endif
+    }
+
+    var body: some View {
+        Group {
+            if isCompact {
+                VStack(spacing: 0) {
+                    PatternCanvasArea(pattern: $document.pattern, editor: editor)
+                    Divider()
+                    CompactControls(pattern: $document.pattern, editor: editor)
+                }
+            } else {
+                HStack(spacing: 0) {
+                    PatternCanvasArea(pattern: $document.pattern, editor: editor)
+                    Divider()
+                    SidePanel(pattern: $document.pattern, editor: editor)
+                        .frame(width: 290)
+                }
+            }
+        }
+        .toolbar { toolbarContent }
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
+        .sheet(item: $activeSheet) { sheet in
+            switch sheet {
+            case .settings:
+                PatternSettingsView(pattern: $document.pattern)
+            case .importImage:
+                ImageImportView(craft: document.pattern.craft, cellAspect: document.pattern.cellAspect) { imported in
+                    var newPattern = imported
+                    newPattern.notes = document.pattern.notes
+                    newPattern.gridMajorEvery = document.pattern.gridMajorEvery
+                    document.pattern = newPattern
+                    editor.colorIndex = 0
+                    editor.tool = .pencil
+                }
+            }
+        }
+        .fileExporter(isPresented: $showExporter, document: exportFile, contentType: exportType, defaultFilename: title) { _ in
+            exportFile = nil
+        }
+        .confirmationDialog("Alle steken wissen?", isPresented: $showClearConfirmation, titleVisibility: .visible) {
+            Button("Alles wissen", role: .destructive) {
+                document.pattern.clearAll()
+            }
+        } message: {
+            Text("Je kunt dit daarna nog ongedaan maken.")
+        }
+        .alert("Exporteren is mislukt", isPresented: $exportFailed) {
+            Button("OK", role: .cancel) {}
+        }
+        .onAppear {
+            editor.clampColor(paletteCount: document.pattern.palette.count)
+            editor.cellWidth = initialCellWidth
+        }
+        .onChange(of: document.pattern.palette.count) { _, count in
+            editor.clampColor(paletteCount: count)
+        }
+    }
+
+    /// Start zoomed so that medium patterns fit nicely.
+    private var initialCellWidth: CGFloat {
+        let longest = CGFloat(max(document.pattern.width, document.pattern.height))
+        let target: CGFloat = isCompact ? 360 : 800
+        return min(max(target / longest, 8), 30)
+    }
+
+    @ToolbarContentBuilder
+    private var toolbarContent: some ToolbarContent {
+        ToolbarItemGroup(placement: .primaryAction) {
+            Button {
+                undoManager?.undo()
+            } label: {
+                Label("Ongedaan maken", systemImage: "arrow.uturn.backward")
+            }
+
+            Button {
+                undoManager?.redo()
+            } label: {
+                Label("Opnieuw", systemImage: "arrow.uturn.forward")
+            }
+
+            if !isCompact {
+                Button {
+                    editor.zoom(by: 1 / 1.25)
+                } label: {
+                    Label("Uitzoomen", systemImage: "minus.magnifyingglass")
+                }
+                .keyboardShortcut("-", modifiers: .command)
+
+                Button {
+                    editor.zoom(by: 1.25)
+                } label: {
+                    Label("Inzoomen", systemImage: "plus.magnifyingglass")
+                }
+                .keyboardShortcut("+", modifiers: .command)
+            }
+
+            Toggle(isOn: $editor.isTracking) {
+                Label("Volgmodus", systemImage: "flag")
+            }
+            .help("Rij voor rij volgen tijdens het breien of haken")
+
+            patternMenu
+        }
+    }
+
+    private var patternMenu: some View {
+        Menu {
+            if isCompact {
+                Button {
+                    editor.zoom(by: 1.25)
+                } label: {
+                    Label("Inzoomen", systemImage: "plus.magnifyingglass")
+                }
+                Button {
+                    editor.zoom(by: 1 / 1.25)
+                } label: {
+                    Label("Uitzoomen", systemImage: "minus.magnifyingglass")
+                }
+                Divider()
+            }
+            Button {
+                activeSheet = .settings
+            } label: {
+                Label("Instellingen en afmetingen…", systemImage: "slider.horizontal.3")
+            }
+            Button {
+                activeSheet = .importImage
+            } label: {
+                Label("Afbeelding importeren…", systemImage: "photo")
+            }
+            Divider()
+            Button {
+                export(as: .png)
+            } label: {
+                Label("Exporteren als afbeelding (PNG)…", systemImage: "square.and.arrow.up")
+            }
+            Button {
+                export(as: .pdf)
+            } label: {
+                Label("Exporteren als PDF…", systemImage: "doc.richtext")
+            }
+            Divider()
+            Button {
+                document.pattern.flipHorizontally()
+            } label: {
+                Label("Horizontaal spiegelen", systemImage: "arrow.left.and.right")
+            }
+            Button {
+                document.pattern.flipVertically()
+            } label: {
+                Label("Verticaal spiegelen", systemImage: "arrow.up.and.down")
+            }
+            Button {
+                document.pattern.rotateClockwise()
+            } label: {
+                Label("Rechtsom draaien", systemImage: "rotate.right")
+            }
+            Button {
+                document.pattern.removeUnusedColors()
+                editor.clampColor(paletteCount: document.pattern.palette.count)
+            } label: {
+                Label("Ongebruikte kleuren verwijderen", systemImage: "paintpalette")
+            }
+            Divider()
+            Button(role: .destructive) {
+                showClearConfirmation = true
+            } label: {
+                Label("Alles wissen…", systemImage: "trash")
+            }
+        } label: {
+            Label("Patroon", systemImage: "ellipsis.circle")
+        }
+    }
+
+    private func export(as type: UTType) {
+        let data: Data?
+        if type == .pdf {
+            data = ChartExporter.pdfData(pattern: document.pattern, title: title)
+        } else {
+            data = ChartExporter.pngData(pattern: document.pattern, title: title)
+        }
+        guard let data else {
+            exportFailed = true
+            return
+        }
+        exportType = type
+        exportFile = ExportFile(data: data)
+        showExporter = true
+    }
+}

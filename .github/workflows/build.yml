@@ -1,0 +1,27 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Xcode version
+        run: xcodebuild -version
+
+      - name: Build for macOS
+        run: |
+          xcodebuild -project StitchDraw.xcodeproj -scheme StitchDraw \
+            -destination 'generic/platform=macOS' \
+            CODE_SIGNING_ALLOWED=NO build
+
+      - name: Build for iOS Simulator (iPhone + iPad)
+        run: |
+          xcodebuild -project StitchDraw.xcodeproj -scheme StitchDraw \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO build
