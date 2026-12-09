@@ -194,6 +194,7 @@ struct PaletteGrid: View {
     @Bindable var editor: EditorState
     var horizontal = false
     @State private var editTarget: PaletteEditTarget?
+    @State private var showYarnPicker = false
 
     var body: some View {
         Group {
@@ -202,6 +203,7 @@ struct PaletteGrid: View {
                     HStack(spacing: 6) {
                         swatches
                         addButton
+                        yarnButton
                     }
                     .padding(.horizontal)
                 }
@@ -209,7 +211,13 @@ struct PaletteGrid: View {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 40), spacing: 4)], alignment: .leading, spacing: 4) {
                     swatches
                     addButton
+                    yarnButton
                 }
+            }
+        }
+        .sheet(isPresented: $showYarnPicker) {
+            YarnPickerView(pattern: $pattern) { index in
+                editor.selectColor(index)
             }
         }
         .sheet(item: $editTarget) { target in
@@ -278,6 +286,25 @@ struct PaletteGrid: View {
         .buttonStyle(.plain)
         .help("Kleur toevoegen")
         .accessibilityLabel("Kleur toevoegen")
+    }
+
+    private var yarnButton: some View {
+        Button {
+            showYarnPicker = true
+        } label: {
+            Image(systemName: "basket")
+                .font(.system(size: 15, weight: .semibold))
+                .frame(width: 34, height: 34)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 6)
+                        .stroke(Color.secondary, style: StrokeStyle(lineWidth: 1, dash: [3]))
+                )
+                .padding(3)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help("Garenkleur toevoegen (Scheepjes Catona …)")
+        .accessibilityLabel("Garenkleur toevoegen")
     }
 
     private func addColor() {

@@ -14,6 +14,7 @@ Eén SwiftUI-codebase voor **Mac**, **iPad** en **iPhone**. Ontwerpen worden als
   - Haken & breien: steeksymbolen (recht, averecht, omslag, minderingen, kabels, losse, vaste, stokjes …)
   - Kruissteek: symboolweergave per kleur
   - Kralen: ronde cellen
+- **Garenkleuren:** voeg kleuren uit **Scheepjes Catona** (150 kleuren, met nummer en naam) aan je palet toe, of laat een foto omzetten met alleen Catona-kleuren. De kleuren zijn geschat aan de hand van de officiële kleurenkaart en kunnen iets afwijken van het echte garen. Nieuwe garens toevoegen: zie `StitchDraw/Model/Yarn.swift`.
 - **Kleurenpalet:** kleuren toevoegen, hernoemen, symbool kiezen, verwijderen; overzicht met aantal steken per kleur
 - **Foto omzetten naar patroon** (Patroon-menu, Archief › Afbeelding importeren… ⇧⌘I, of sleep een afbeelding op het venster): kies breedte in steken en aantal kleuren (median cut + k-means) of gebruik alleen de kleuren uit je eigen palet; achtergrond automatisch verwijderen, helderheid/contrast/verzadiging, losse steken opruimen
 - **Afmetingen wijzigen**, horizontaal/verticaal spiegelen, draaien, ongebruikte kleuren opruimen

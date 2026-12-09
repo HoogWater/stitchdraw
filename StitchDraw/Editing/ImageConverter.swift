@@ -42,6 +42,8 @@ enum ImageConverter {
         var colorCount = 8
         /// Use these colors (for example the yarns you have) instead of choosing new ones.
         var fixedPalette: [PaletteEntry]?
+        /// Choose `colorCount` colors from this yarn line instead of inventing colors.
+        var yarnPalette: [PaletteEntry]?
         /// -0.5 … 0.5
         var brightness = 0.0
         /// 0.5 … 2
@@ -69,6 +71,31 @@ enum ImageConverter {
             let centers = fixed.map { RGB(r: $0.color.red * 255, g: $0.color.green * 255, b: $0.color.blue * 255) }
             palette = fixed
             assignment = pixels.map { nearest($0, in: centers) }
+        } else if let yarn = options.yarnPalette, !yarn.isEmpty {
+            // Find the best colors first, then take the nearest yarn color for each,
+            // and finally assign every cell to the nearest of the chosen yarns.
+            let yarnColors = yarn.map { RGB(r: $0.color.red * 255, g: $0.color.green * 255, b: $0.color.blue * 255) }
+            let (centers, _) = quantize(pixels, colorCount: options.colorCount)
+            var chosen: [Int] = []
+            for c in centers {
+                let n = nearest(c, in: yarnColors)
+                if !chosen.contains(n) { chosen.append(n) }
+            }
+            let chosenColors = chosen.map { yarnColors[$0] }
+            let raw = pixels.map { nearest($0, in: chosenColors) }
+            // Order by usage, most used first, and drop yarns that ended up unused.
+            var counts = Array(repeating: 0, count: chosen.count)
+            for a in raw { counts[a] += 1 }
+            let order = chosen.indices.filter { counts[$0] > 0 }.sorted { counts[$0] > counts[$1] }
+            var mapping = Array(repeating: 0, count: chosen.count)
+            for (newIndex, oldIndex) in order.enumerated() { mapping[oldIndex] = newIndex }
+            palette = order.enumerated().map { i, old in
+                var entry = yarn[chosen[old]]
+                entry.id = UUID()
+                entry.symbol = i < Pattern.symbolCandidates.count ? Pattern.symbolCandidates[i] : "?"
+                return entry
+            }
+            assignment = raw.map { mapping[$0] }
         } else {
             let (centers, quantized) = quantize(pixels, colorCount: options.colorCount)
             palette = centers.enumerated().map { i, c in

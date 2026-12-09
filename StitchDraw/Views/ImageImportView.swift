@@ -14,11 +14,12 @@ struct ImageImportView: View {
     let onImport: (Pattern) -> Void
 
     private enum ColorMode: String, CaseIterable, Identifiable {
-        case automatic, mine
+        case automatic, yarn, mine
         var id: String { rawValue }
         var title: String {
             switch self {
             case .automatic: return "Automatisch"
+            case .yarn: return "Garen"
             case .mine: return "Mijn kleuren"
             }
         }
@@ -32,7 +33,8 @@ struct ImageImportView: View {
     @State private var subjectImage: CGImage?
     @State private var imageVersion = 0
     @State private var options = ImageConverter.Options()
-    @State private var colorMode = ColorMode.automatic
+    @AppStorage("importColorMode") private var colorMode = ColorMode.automatic
+    @AppStorage("lastYarnLine") private var yarnLineID = YarnLine.all.first?.id ?? ""
     @State private var removeBackground = false
     @State private var preview: Pattern?
     @State private var isWorking = false
@@ -48,7 +50,12 @@ struct ImageImportView: View {
     private var effectiveOptions: ImageConverter.Options {
         var result = options
         result.fixedPalette = colorMode == .mine ? currentPalette : nil
+        result.yarnPalette = colorMode == .yarn ? selectedYarnLine?.paletteEntries : nil
         return result
+    }
+
+    private var selectedYarnLine: YarnLine? {
+        YarnLine.line(withID: yarnLineID) ?? YarnLine.all.first
     }
 
     var body: some View {
@@ -76,7 +83,14 @@ struct ImageImportView: View {
                         }
                     }
                     .pickerStyle(.segmented)
-                    if colorMode == .automatic {
+                    if colorMode == .yarn && YarnLine.all.count > 1 {
+                        Picker("Garen", selection: $yarnLineID) {
+                            ForEach(YarnLine.all) { line in
+                                Text(line.title).tag(line.id)
+                            }
+                        }
+                    }
+                    if colorMode != .mine {
                         Stepper("Aantal kleuren: \(options.colorCount)", value: $options.colorCount, in: 2...40)
                     }
                     if let preview {
@@ -88,6 +102,8 @@ struct ImageImportView: View {
                 } footer: {
                     if colorMode == .mine {
                         Text("Gebruikt alleen de \(currentPalette.count) kleuren uit het palet van dit patroon, bijvoorbeeld de garens die je hebt.")
+                    } else if colorMode == .yarn, let line = selectedYarnLine {
+                        Text("Kiest de best passende kleuren uit \(line.title) (\(line.colors.count) kleuren). De kleuren zijn geschat en kunnen iets afwijken van het echte garen.")
                     } else {
                         Text("Het huidige patroon wordt vervangen. Dit kun je ongedaan maken.")
                     }
