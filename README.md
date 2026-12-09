@@ -46,6 +46,21 @@ Daarna verschijnt in iCloud Drive een map **StitchDraw**. Op iPhone en iPad open
 
 **Zonder betaald account?** Verwijder dan in *Signing & Capabilities* de iCloud-capability (of maak `CODE_SIGN_ENTITLEMENTS` leeg). De app werkt dan gewoon met lokale bestanden; je kunt ze nog steeds handmatig in iCloud Drive bewaren via de bestandskiezer.
 
+## Downloaden voor macOS (releases)
+
+Bij elke versie-tag bouwt GitHub Actions (`.github/workflows/release.yml`) een **universal** macOS-app: één binary die native draait op zowel **Apple Silicon** als **Intel**. De app komt als `.dmg` en `.zip` (plus `SHA256SUMS.txt`) bij de release.
+
+Nieuwe release maken:
+
+```sh
+git tag v0.2.0
+git push origin v0.2.0
+```
+
+Of handmatig via **Actions › Release macOS › Run workflow**. Zonder het vinkje *publish* wordt alleen een test-build gemaakt, die je onder de run als artifact kunt downloaden.
+
+Deze builds zijn ad-hoc ondertekend en niet genotariseerd. De eerste keer openen gaat via *Systeeminstellingen › Privacy en beveiliging › Open toch* (macOS 15) of rechtsklik › Open (macOS 14). De app-eigen iCloud-container zit niet in deze builds; bewaren in iCloud Drive via het bewaarvenster werkt wel. Voor een volledig ondertekende en genotariseerde versie met iCloud-container is een Apple Developer-account (Developer ID-certificaat) nodig.
+
 ## Bediening
 
 | | Mac | iPad | iPhone |

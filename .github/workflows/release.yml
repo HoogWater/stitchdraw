@@ -1,0 +1,118 @@
+name: Release macOS
+
+# Bouwt een universal macOS-app (Apple Silicon + Intel in één binary) en zet
+# die als .zip en .dmg bij een GitHub Release.
+#
+# Starten:
+#   - git tag v0.1.0 && git push origin v0.1.0   → maakt release "v0.1.0"
+#   - of handmatig via Actions › Release macOS › Run workflow
+#     (zonder "publish" aan te vinken wordt alleen een test-build gemaakt,
+#      te downloaden onder de run als artifact)
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Versie-tag, bijv. v0.1.0'
+        required: true
+        default: 'v0.1.0'
+      publish:
+        description: 'Release publiceren (anders alleen test-build als artifact)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  macos:
+    runs-on: macos-15
+    env:
+      TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.tag }}
+      PUBLISH: ${{ github.event_name == 'push' || inputs.publish }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Versie bepalen
+        run: |
+          VERSION="${TAG#v}"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "Versie: $VERSION (build ${GITHUB_RUN_NUMBER})"
+          xcodebuild -version
+
+      # Ad-hoc ondertekend (geen Apple Developer-certificaat nodig).
+      # Zonder certificaat en provisioning profile kan de app-eigen iCloud-container
+      # niet worden gebruikt, dus de iCloud-entitlements worden hier weggelaten.
+      # Bestanden opslaan in iCloud Drive via het bewaarvenster werkt wel.
+      - name: Universal app bouwen (arm64 + x86_64)
+        run: |
+          xcodebuild -project StitchDraw.xcodeproj \
+            -scheme StitchDraw \
+            -configuration Release \
+            -destination 'generic/platform=macOS' \
+            -derivedDataPath build \
+            ARCHS="arm64 x86_64" \
+            ONLY_ACTIVE_ARCH=NO \
+            MARKETING_VERSION="$VERSION" \
+            CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY="-" \
+            DEVELOPMENT_TEAM="" \
+            CODE_SIGN_ENTITLEMENTS="" \
+            build
+
+      - name: Architecturen en handtekening controleren
+        run: |
+          APP="build/Build/Products/Release/StitchDraw.app"
+          ARCHS=$(lipo -archs "$APP/Contents/MacOS/StitchDraw")
+          echo "Architecturen: $ARCHS"
+          [[ "$ARCHS" == *arm64* && "$ARCHS" == *x86_64* ]] || { echo "::error::Geen universal binary"; exit 1; }
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Contents/Info.plist"
+
+      - name: Inpakken (.zip en .dmg)
+        run: |
+          mkdir -p dist dmg
+          APP="build/Build/Products/Release/StitchDraw.app"
+          ditto -c -k --sequesterRsrc --keepParent "$APP" "dist/StitchDraw-${VERSION}-macOS-universal.zip"
+          cp -R "$APP" dmg/
+          ln -s /Applications dmg/Applications
+          hdiutil create -volname "StitchDraw ${VERSION}" -srcfolder dmg -ov -format UDZO \
+            "dist/StitchDraw-${VERSION}-macOS-universal.dmg"
+          cd dist && shasum -a 256 * > SHA256SUMS.txt && cat SHA256SUMS.txt
+
+      - name: Test-build bewaren als artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: StitchDraw-${{ env.VERSION }}-macOS-universal
+          path: dist/*
+
+      - name: Release maken of bijwerken
+        if: env.PUBLISH == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > notes.md <<EOF
+          ## StitchDraw ${VERSION} voor macOS
+
+          Eén universal app voor **Apple Silicon (M1/M2/M3/M4)** en **Intel**-Macs, vanaf macOS 14 Sonoma.
+
+          **Installeren:** open de \`.dmg\` en sleep StitchDraw naar Programma's (of pak de \`.zip\` uit).
+
+          De app is (nog) niet door Apple genotariseerd. Bij de eerste keer openen:
+          - macOS 15 en nieuwer: probeer de app te openen, ga dan naar *Systeeminstellingen › Privacy en beveiliging* en kies **Open toch**.
+          - macOS 14: klik met de rechtermuisknop op de app en kies **Open**.
+          - Of in Terminal: \`xattr -dr com.apple.quarantine /Applications/StitchDraw.app\`
+
+          Deze build gebruikt geen eigen iCloud-container; je kunt patronen wel gewoon in iCloud Drive bewaren via het bewaarvenster.
+          EOF
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* \
+              --target "$GITHUB_SHA" \
+              --title "StitchDraw ${VERSION}" \
+              --notes-file notes.md
+          fi
