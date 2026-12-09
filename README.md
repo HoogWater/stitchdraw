@@ -6,8 +6,9 @@ Eén SwiftUI-codebase voor **Mac**, **iPad** en **iPhone**. Ontwerpen worden als
 ## Functies
 
 - **Raster-editor** met in- en uitzoomen (knijpen op iPad/iPhone, trackpad op de Mac)
-- **Gereedschap:** potlood, gum, vullen, lijn, rechthoek, gevulde rechthoek, pipet, steeksymbolen, verschuiven (iPad/iPhone)
+- **Gereedschap:** selecteren, potlood, gum, vullen, lijn, rechthoek, gevulde rechthoek, pipet, steeksymbolen, verschuiven (iPad/iPhone)
 - **Spiegelen tijdens tekenen** (symmetrisch tekenen rond het midden)
+- **Selecteren, kopiëren en plakken:** selecteer een deel van het patroon, knip/kopieer het (⌘X/⌘C) en plak het (⌘V) als los stuk dat je kunt verslepen, horizontaal/verticaal spiegelen of draaien voordat je het plaatst. Werkt ook tussen verschillende patronen.
 - **Technieken:** breien, haken, kruissteek, kralen, pixel/overig
   - Breien: bredere steken (instelbare verhouding), nummering van rechtsonder
   - Haken & breien: steeksymbolen (recht, averecht, omslag, minderingen, kabels, losse, vaste, stokjes …)

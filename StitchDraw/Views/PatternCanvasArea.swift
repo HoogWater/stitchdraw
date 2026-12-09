@@ -23,7 +23,8 @@ struct PatternCanvasArea: View {
     }
 
     var body: some View {
-        let shown = editor.draft ?? pattern
+        let base = editor.draft ?? pattern
+        let shown = editor.floating.map { base.stamped($0.clip, at: $0.origin) } ?? base
         let layout = GridLayout(pattern: shown, cellWidth: editor.cellWidth)
 
         GeometryReader { geometry in
@@ -33,6 +34,12 @@ struct PatternCanvasArea: View {
                     layout: layout,
                     highlightRow: editor.isTracking ? shown.trackingY : nil
                 )
+                .overlay {
+                    if let rect = editor.floating?.rect ?? editor.selection {
+                        SelectionOutline(layout: layout, rect: rect, isFloating: editor.floating != nil)
+                            .allowsHitTesting(false)
+                    }
+                }
                 .contentShape(Rectangle())
                 // Note: `.none` would also disable every gesture *inside* the view, including
                 // the draw gesture attached just before; `.subviews` only disables this one.
@@ -67,7 +74,9 @@ struct PatternCanvasArea: View {
             }
             .onChanged { value in
                 guard let point = layout.cell(at: value.location, clamped: editor.isStroking) else { return }
-                editor.dragChanged(to: point, pattern: pattern)
+                if let placed = editor.dragChanged(to: point, pattern: pattern) {
+                    pattern = placed
+                }
             }
     }
 
@@ -93,5 +102,36 @@ struct PatternCanvasArea: View {
             .onEnded { _ in
                 zoomStart = nil
             }
+    }
+}
+
+/// Dashed outline around the selection or the floating (pasted) piece.
+private struct SelectionOutline: View {
+    let layout: GridLayout
+    let rect: GridRect
+    let isFloating: Bool
+
+    var body: some View {
+        Canvas { context, _ in
+            let topLeft = layout.rect(x: rect.x, y: rect.y)
+            let frame = CGRect(
+                x: topLeft.minX,
+                y: topLeft.minY,
+                width: CGFloat(rect.width) * layout.cellWidth,
+                height: CGFloat(rect.height) * layout.cellHeight
+            ).intersection(layout.gridRect.insetBy(dx: -1, dy: -1))
+            guard !frame.isNull else { return }
+            let path = Path(frame)
+            if isFloating {
+                context.fill(path, with: .color(Color.accentColor.opacity(0.08)))
+            }
+            context.stroke(path, with: .color(.white), lineWidth: 3)
+            context.stroke(
+                path,
+                with: .color(isFloating ? Color.accentColor : .black),
+                style: StrokeStyle(lineWidth: 2, dash: [5, 4])
+            )
+        }
+        .frame(width: layout.totalSize.width, height: layout.totalSize.height)
     }
 }

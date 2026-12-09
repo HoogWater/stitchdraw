@@ -107,6 +107,81 @@ struct ToolGrid: View {
     }
 }
 
+// MARK: - Selection
+
+/// Buttons for the select tool: cut, copy, paste, flip, rotate, delete, place.
+struct SelectionControls: View {
+    @Binding var pattern: Pattern
+    @Bindable var editor: EditorState
+    var horizontal = false
+
+    var body: some View {
+        let actions = SelectionActions(pattern: $pattern, editor: editor)
+        if horizontal {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    buttons(actions)
+                    placeButtons(actions)
+                }
+                .padding(.horizontal)
+            }
+        } else {
+            VStack(alignment: .leading, spacing: 10) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 40), spacing: 6)], alignment: .leading, spacing: 6) {
+                    buttons(actions)
+                }
+                HStack {
+                    placeButtons(actions)
+                }
+                Text(hint)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private var hint: String {
+        if editor.floating != nil {
+            return "Sleep het geplakte stuk naar de juiste plek, spiegel of draai het, en kies Plaatsen. Lege hokjes worden niet overgenomen."
+        }
+        return "Sleep over het patroon om een deel te selecteren. Kopieer het en plak het daarna; het geplakte stuk kun je verslepen, spiegelen en draaien."
+    }
+
+    @ViewBuilder
+    private func buttons(_ actions: SelectionActions) -> some View {
+        let hasSelection = actions.hasSelection
+        actionButton("scissors", "Knippen (⌘X)", enabled: hasSelection, action: actions.cut)
+        actionButton("doc.on.doc", "Kopiëren (⌘C)", enabled: hasSelection, action: actions.copy)
+        actionButton("doc.on.clipboard", "Plakken (⌘V)", enabled: actions.canPaste, action: actions.paste)
+        actionButton("arrow.left.and.right.righttriangle.left.righttriangle.right", "Horizontaal spiegelen (⇧⌘H)", enabled: hasSelection, action: actions.flipHorizontally)
+        actionButton("arrow.up.and.down.righttriangle.up.righttriangle.down", "Verticaal spiegelen (⇧⌘V)", enabled: hasSelection, action: actions.flipVertically)
+        actionButton("rotate.right", "Rechtsom draaien (⇧⌘R)", enabled: hasSelection, action: actions.rotateClockwise)
+        actionButton("trash", "Selectie wissen", enabled: hasSelection, action: actions.deleteSelection)
+        actionButton("square.dashed.inset.filled", "Alles selecteren (⌘A)", enabled: true, action: actions.selectAll)
+    }
+
+    @ViewBuilder
+    private func placeButtons(_ actions: SelectionActions) -> some View {
+        if editor.floating != nil {
+            Button("Plaatsen", action: actions.place)
+                .buttonStyle(.borderedProminent)
+                .keyboardShortcut(.defaultAction)
+            Button("Annuleren", action: actions.cancel)
+                .keyboardShortcut(.cancelAction)
+        } else if editor.selection != nil {
+            Button("Selectie opheffen", action: actions.cancel)
+                .keyboardShortcut(.cancelAction)
+        }
+    }
+
+    private func actionButton(_ systemImage: String, _ title: String, enabled: Bool, action: @escaping () -> Void) -> some View {
+        ToolButton(systemImage: systemImage, title: title, isSelected: false, action: action)
+            .disabled(!enabled)
+            .opacity(enabled ? 1 : 0.35)
+    }
+}
+
 // MARK: - Palette
 
 private struct PaletteEditTarget: Identifiable {
@@ -329,6 +404,11 @@ struct SidePanel: View {
                     }
                     .help("Tekent tegelijk gespiegeld rond het midden")
                 }
+                if editor.tool == .select {
+                    PanelSection("Selectie") {
+                        SelectionControls(pattern: $pattern, editor: editor)
+                    }
+                }
                 PanelSection("Kleuren") {
                     PaletteGrid(pattern: $pattern, editor: editor)
                     Text("Tik nogmaals op een kleur om hem te bewerken.")
@@ -369,7 +449,9 @@ struct CompactControls: View {
                 }
                 .padding(.horizontal)
             }
-            if editor.tool == .stitch && !pattern.craft.stitchSymbols.isEmpty {
+            if editor.tool == .select {
+                SelectionControls(pattern: $pattern, editor: editor, horizontal: true)
+            } else if editor.tool == .stitch && !pattern.craft.stitchSymbols.isEmpty {
                 StitchGrid(symbols: pattern.craft.stitchSymbols, editor: editor, horizontal: true)
             } else {
                 PaletteGrid(pattern: $pattern, editor: editor, horizontal: true)

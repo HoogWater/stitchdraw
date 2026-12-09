@@ -2,6 +2,7 @@ import SwiftUI
 import Observation
 
 enum Tool: String, CaseIterable, Identifiable {
+    case select
     case pencil
     case eraser
     case fill
@@ -16,6 +17,7 @@ enum Tool: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
+        case .select: return "Selecteren (kopiëren, plakken, spiegelen)"
         case .pencil: return "Potlood"
         case .eraser: return "Gum"
         case .fill: return "Vullen"
@@ -30,6 +32,7 @@ enum Tool: String, CaseIterable, Identifiable {
 
     var systemImage: String {
         switch self {
+        case .select: return "rectangle.dashed"
         case .pencil: return "pencil"
         case .eraser: return "eraser"
         case .fill: return "drop.fill"
@@ -75,10 +78,21 @@ final class EditorState {
     var mirror = false
     var isTracking = false
 
+    /// Selected cells (select tool).
+    var selection: GridRect?
+    /// Pasted piece that has not been placed yet.
+    var floating: FloatingClip?
+
     /// Preview of the pattern while a stroke is in progress.
     private(set) var draft: Pattern?
     private var stroke: Stroke?
     private var ignoreUntilRelease = false
+    private var selectDrag: SelectDrag?
+
+    private enum SelectDrag {
+        case selecting(start: GridPoint)
+        case moving(start: GridPoint, origin: GridPoint)
+    }
 
     private struct Stroke {
         var start: GridPoint
@@ -86,7 +100,7 @@ final class EditorState {
         var base: Pattern
     }
 
-    var isStroking: Bool { stroke != nil }
+    var isStroking: Bool { stroke != nil || selectDrag != nil }
 
     func zoom(by factor: CGFloat) {
         cellWidth = min(max(cellWidth * factor, Self.minCellWidth), Self.maxCellWidth)
@@ -105,15 +119,20 @@ final class EditorState {
 
     // MARK: Strokes
 
-    /// Called for every drag update over the grid.
-    func dragChanged(to point: GridPoint, pattern: Pattern) {
-        guard !ignoreUntilRelease else { return }
+    /// Called for every drag update over the grid. Returns a pattern to store right away
+    /// when the drag placed a floating piece (by starting outside it).
+    @discardableResult
+    func dragChanged(to point: GridPoint, pattern: Pattern) -> Pattern? {
+        guard !ignoreUntilRelease else { return nil }
+        if tool == .select {
+            return selectDragChanged(to: point, pattern: pattern)
+        }
 
         guard var current = stroke else {
             beginStroke(at: point, pattern: pattern)
-            return
+            return nil
         }
-        guard point != current.last else { return }
+        guard point != current.last else { return nil }
 
         switch tool {
         case .pencil, .eraser, .stitch:
@@ -128,11 +147,46 @@ final class EditorState {
                 paint(p, in: &updated)
             }
             draft = updated
-        case .fill, .eyedropper, .pan:
+        case .fill, .eyedropper, .pan, .select:
             break
         }
         current.last = point
         stroke = current
+        return nil
+    }
+
+    /// Select tool: drag to select, drag a floating piece to move it, and drag
+    /// outside a floating piece to place it and start a new selection.
+    private func selectDragChanged(to point: GridPoint, pattern: Pattern) -> Pattern? {
+        switch selectDrag {
+        case .selecting(let start):
+            selection = GridRect(from: start, to: point)
+            return nil
+        case .moving(let start, let origin):
+            guard let piece = floating else { return nil }
+            let x = origin.x + point.x - start.x
+            let y = origin.y + point.y - start.y
+            // Keep at least one cell of the piece on the grid.
+            floating?.origin = GridPoint(
+                x: min(max(x, 1 - piece.clip.width), pattern.width - 1),
+                y: min(max(y, 1 - piece.clip.height), pattern.height - 1)
+            )
+            return nil
+        case nil:
+            if let piece = floating {
+                if piece.rect.contains(point) {
+                    selectDrag = .moving(start: point, origin: piece.origin)
+                    return nil
+                }
+                floating = nil
+                selectDrag = .selecting(start: point)
+                selection = GridRect(from: point, to: point)
+                return pattern.stamped(piece.clip, at: piece.origin)
+            }
+            selectDrag = .selecting(start: point)
+            selection = GridRect(from: point, to: point)
+            return nil
+        }
     }
 
     /// Finishes the stroke and returns the new pattern if anything changed.
@@ -140,6 +194,7 @@ final class EditorState {
         defer {
             stroke = nil
             draft = nil
+            selectDrag = nil
             ignoreUntilRelease = false
         }
         guard let current = stroke, let result = draft, result != current.base else { return nil }
@@ -150,13 +205,14 @@ final class EditorState {
     /// the rest of the current touch is ignored until the fingers are lifted.
     func cancelStroke(waitForRelease: Bool) {
         stroke = nil
+        selectDrag = nil
         draft = nil
         ignoreUntilRelease = waitForRelease
     }
 
     private func beginStroke(at point: GridPoint, pattern: Pattern) {
         switch tool {
-        case .pan:
+        case .pan, .select:
             return
         case .eyedropper:
             let picked = pattern.color(at: point)
@@ -202,7 +258,7 @@ final class EditorState {
                 pattern.setStitch(Pattern.emptyCell, at: p)
             case .stitch:
                 pattern.setStitch(stitch?.rawValue ?? Pattern.emptyCell, at: p)
-            case .eyedropper, .pan:
+            case .eyedropper, .pan, .select:
                 break
             }
         }

@@ -90,6 +90,26 @@ struct EditorView: View {
         .onChange(of: document.pattern.palette.count) { _, count in
             editor.clampColor(paletteCount: count)
         }
+        .onChange(of: editor.tool) { _, tool in
+            // Leaving the select tool places a pasted piece and drops the selection.
+            if tool != .select {
+                selectionActions.place()
+                editor.selection = nil
+            }
+        }
+        .onChange(of: document.pattern.width) { _, _ in
+            editor.selection = nil
+            editor.floating = nil
+        }
+        .onChange(of: document.pattern.height) { _, _ in
+            editor.selection = nil
+            editor.floating = nil
+        }
+        .focusedSceneValue(\.selectionActions, selectionActions)
+    }
+
+    private var selectionActions: SelectionActions {
+        SelectionActions(pattern: $document.pattern, editor: editor)
     }
 
     /// Start zoomed so that medium patterns fit nicely.

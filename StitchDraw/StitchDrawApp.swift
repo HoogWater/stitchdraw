@@ -19,6 +19,9 @@ struct StitchDrawApp: App {
         }
         #if os(macOS)
         .defaultSize(width: 1200, height: 820)
+        .commands {
+            SelectionCommands()
+        }
         #endif
     }
 }
