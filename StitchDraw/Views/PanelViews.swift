@@ -429,6 +429,9 @@ struct SidePanel: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
+                PanelSection("Positie") {
+                    PositionInfo(pattern: pattern, editor: editor)
+                }
                 PanelSection("Gereedschap") {
                     ToolGrid(editor: editor)
                     Toggle(isOn: $editor.mirror) {
@@ -491,5 +494,45 @@ struct CompactControls: View {
         }
         .padding(.vertical, 8)
         .background(.bar)
+    }
+}
+
+/// Where the pointer is on the canvas: column, row and the colour there,
+/// plus the size of the selection while selecting.
+struct PositionInfo: View {
+    let pattern: Pattern
+    let editor: EditorState
+
+    var body: some View {
+        let selection = editor.floating?.rect ?? editor.selection
+        VStack(alignment: .leading, spacing: 4) {
+            if let cell = editor.hoverCell, cell.x < pattern.width, cell.y < pattern.height {
+                let colorIndex = pattern.colors[cell.y * pattern.width + cell.x]
+                let entry = colorIndex >= 0 && colorIndex < pattern.palette.count ? pattern.palette[colorIndex] : nil
+                Text("Kolom \(pattern.columnNumber(forX: cell.x)) · Rij \(pattern.rowNumber(forY: cell.y))")
+                    .monospacedDigit()
+                HStack(spacing: 6) {
+                    RoundedRectangle(cornerRadius: 3)
+                        .fill((entry?.color ?? pattern.background).color)
+                        .overlay(RoundedRectangle(cornerRadius: 3).stroke(Color.secondary.opacity(0.5), lineWidth: 0.5))
+                        .frame(width: 12, height: 12)
+                    Text(entry?.name ?? "Leeg")
+                        .lineLimit(1)
+                        .foregroundStyle(.secondary)
+                }
+            } else {
+                Text("Kolom – · Rij –")
+                    .foregroundStyle(.secondary)
+                Text("Beweeg over het patroon")
+                    .foregroundStyle(.secondary)
+            }
+            if let selection {
+                Text("Selectie \(selection.width) × \(selection.height)")
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .font(.callout)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

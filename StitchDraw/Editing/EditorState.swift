@@ -106,6 +106,8 @@ final class EditorState {
 
     /// Selected cells (select tool).
     var selection: GridRect?
+    /// The cell under the pointer (or the finger while drawing), shown in the side panel.
+    var hoverCell: GridPoint?
     /// Pasted piece that has not been placed yet.
     var floating: FloatingClip?
 

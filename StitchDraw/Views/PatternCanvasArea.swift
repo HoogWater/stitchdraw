@@ -57,6 +57,16 @@ struct PatternCanvasArea: View {
                 .gesture(drawGesture(layout: layout), including: drawingEnabled ? .all : .subviews)
                 .gesture(trackingTap(layout: layout), including: editor.isTracking ? .all : .subviews)
                 .simultaneousGesture(headerDrag(layout: layout))
+                .onContinuousHover(coordinateSpace: .local) { phase in
+                    switch phase {
+                    case .active(let location):
+                        // Only write on a real change: every write redraws the side panel.
+                        let cell = layout.cell(at: location)
+                        if cell != editor.hoverCell { editor.hoverCell = cell }
+                    case .ended:
+                        editor.hoverCell = nil
+                    }
+                }
                 .popover(isPresented: $showHeaderPopover, attachmentAnchor: .rect(.rect(popoverAnchor))) {
                     if let header {
                         LineEditPopover(pattern: $pattern, target: header) {
@@ -89,6 +99,10 @@ struct PatternCanvasArea: View {
             if !dragging, let result = editor.dragEnded() {
                 pattern = result
             }
+            #if !os(macOS)
+            // Without a pointer the position only follows the finger while drawing.
+            if !dragging { editor.hoverCell = nil }
+            #endif
         }
         .overlay(alignment: .bottom) {
             if editor.isTracking {
@@ -109,6 +123,7 @@ struct PatternCanvasArea: View {
                 // Drags that start on the row/column numbers select rows/columns instead.
                 guard editor.isStroking || layout.header(at: value.startLocation) == nil,
                       let point = layout.cell(at: value.location, clamped: editor.isStroking) else { return }
+                if editor.hoverCell != point { editor.hoverCell = point }
                 if let placed = editor.dragChanged(to: point, pattern: pattern) {
                     pattern = placed
                 }
