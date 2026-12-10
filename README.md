@@ -17,6 +17,7 @@ Eén SwiftUI-codebase voor **Mac**, **iPad** en **iPhone**. Ontwerpen worden als
 - **Garenkleuren:** voeg kleuren uit **Scheepjes Catona** (150 kleuren, met nummer en naam) aan je palet toe, of laat een foto omzetten met alleen Catona-kleuren. De kleuren zijn geschat aan de hand van de officiële kleurenkaart en kunnen iets afwijken van het echte garen. Nieuwe garens toevoegen: zie `StitchDraw/Model/Yarn.swift`.
 - **Kleurenpalet:** kleuren toevoegen, hernoemen, symbool kiezen, verwijderen; overzicht met aantal steken per kleur
 - **Foto omzetten naar patroon** (Patroon-menu, Archief › Afbeelding importeren… ⇧⌘I, of sleep een afbeelding op het venster): kies breedte in steken en aantal kleuren (median cut + k-means) of gebruik alleen de kleuren uit je eigen palet; achtergrond automatisch verwijderen, helderheid/contrast/verzadiging, losse steken opruimen
+- **Rijen en kolommen invoegen of verwijderen:** klik op een rij- of kolomnummer in de rand (sleep over de nummers of Shift-klik voor meerdere), en voeg lege rijen boven/onder of kolommen links/rechts in, of verwijder de geselecteerde rijen/kolommen
 - **Afmetingen wijzigen**, horizontaal/verticaal spiegelen, draaien, ongebruikte kleuren opruimen
 - **Volgmodus:** rij voor rij werken, met per rij hoeveel steken van welke kleur (in leesrichting). De huidige rij wordt in het bestand bewaard en synchroniseert dus mee.
 - **Export** als PNG of PDF met titel, rijnummers en kleurenlegenda
@@ -97,8 +98,11 @@ Een `.stitchdraw`-bestand is JSON met o.a. `width`, `height`, `craft`, `palette`
 
 ## Ideeën voor later
 
-- Kleuren matchen met DMC-/garenkleuren
-- Selecteren, kopiëren en plakken van gebieden
+- Meer garenlijnen en DMC-kleuren (Scheepjes Catona zit er al in)
 - Herhalingen (repeats) en patroonrapporten
 - Rondbreien / haken in de rondte
 - Geschreven instructies per rij exporteren
+
+## Disclaimer
+
+Deze codebase is volledig gegenereerd met [Claude](https://claude.com/claude-code) (Anthropic), op basis van wensen en feedback van de gebruiker. De code is niet regel voor regel door een mens geschreven of gecontroleerd; gebruik de app op eigen risico en bewaar een kopie van belangrijke patronen.

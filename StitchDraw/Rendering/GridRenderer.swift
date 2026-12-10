@@ -1,5 +1,43 @@
 import SwiftUI
 
+/// One or more adjacent rows or columns, as picked by clicking or dragging over their numbers.
+struct GridHeader: Hashable, Identifiable {
+    enum Axis: Hashable {
+        case row, column
+    }
+
+    let axis: Axis
+    /// First and last index (0 = top row / left column), `first <= last`.
+    let first: Int
+    let last: Int
+
+    init(axis: Axis, index: Int) {
+        self.init(axis: axis, from: index, to: index)
+    }
+
+    init(axis: Axis, from a: Int, to b: Int) {
+        self.axis = axis
+        first = min(a, b)
+        last = max(a, b)
+    }
+
+    var id: Self { self }
+    var count: Int { last - first + 1 }
+
+    /// Whether all rows/columns still exist in the pattern.
+    func fits(_ pattern: Pattern) -> Bool {
+        last < (axis == .row ? pattern.height : pattern.width)
+    }
+
+    /// The cells of these rows or columns.
+    func rect(in pattern: Pattern) -> GridRect {
+        switch axis {
+        case .row: return GridRect(x: 0, y: first, width: pattern.width, height: count)
+        case .column: return GridRect(x: first, y: 0, width: count, height: pattern.height)
+        }
+    }
+}
+
 /// Geometry of a drawn chart: cell sizes, margins for row/column numbers and
 /// conversion between points and cells.
 struct GridLayout {
@@ -33,6 +71,34 @@ struct GridLayout {
 
     func rect(x: Int, y: Int) -> CGRect {
         CGRect(x: margin + CGFloat(x) * cellWidth, y: margin + CGFloat(y) * cellHeight, width: cellWidth, height: cellHeight)
+    }
+
+    /// The row or column whose number is shown at a point in the margin, if any.
+    func header(at point: CGPoint) -> GridHeader? {
+        guard margin > 0, columns > 0, rows > 0 else { return nil }
+        let grid = gridRect
+        let total = totalSize
+        let inLeftOrRight = (point.x >= 0 && point.x < grid.minX) || (point.x >= grid.maxX && point.x < total.width)
+        let inTopOrBottom = (point.y >= 0 && point.y < grid.minY) || (point.y >= grid.maxY && point.y < total.height)
+        if inLeftOrRight, point.y >= grid.minY, point.y < grid.maxY {
+            let y = Int(((point.y - margin) / cellHeight).rounded(.down))
+            return GridHeader(axis: .row, index: min(max(y, 0), rows - 1))
+        }
+        if inTopOrBottom, point.x >= grid.minX, point.x < grid.maxX {
+            let x = Int(((point.x - margin) / cellWidth).rounded(.down))
+            return GridHeader(axis: .column, index: min(max(x, 0), columns - 1))
+        }
+        return nil
+    }
+
+    /// The row or column index at a point, measured along one axis and clamped to the grid.
+    func index(along axis: GridHeader.Axis, at point: CGPoint) -> Int {
+        switch axis {
+        case .row:
+            return min(max(Int(((point.y - margin) / cellHeight).rounded(.down)), 0), rows - 1)
+        case .column:
+            return min(max(Int(((point.x - margin) / cellWidth).rounded(.down)), 0), columns - 1)
+        }
     }
 
     /// The cell under a point. With `clamped` points outside the grid snap to the nearest edge cell.

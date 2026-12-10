@@ -7,6 +7,14 @@ struct PatternCanvasArea: View {
 
     @GestureState private var isDragging = false
     @State private var zoomStart: CGFloat?
+    /// Rows or columns picked by clicking/dragging over their numbers.
+    @State private var header: GridHeader?
+    /// Where a Shift-click extends the row/column selection from.
+    @State private var headerAnchorIndex: Int?
+    @State private var headerAnchorAxis: GridHeader.Axis?
+    @State private var headerDragActive = false
+    @State private var showHeaderPopover = false
+    @State private var popoverAnchor: CGRect = .zero
 
     /// On iPhone/iPad one finger draws, so scrolling is only possible with the pan tool
     /// (or in tracking mode). On the Mac the trackpad/mouse wheel always scrolls.
@@ -35,7 +43,10 @@ struct PatternCanvasArea: View {
                     highlightRow: editor.isTracking ? shown.trackingY : nil
                 )
                 .overlay {
-                    if let rect = editor.floating?.rect ?? editor.selection {
+                    if let header, header.fits(shown) {
+                        SelectionOutline(layout: layout, rect: header.rect(in: shown), isFloating: true)
+                            .allowsHitTesting(false)
+                    } else if let rect = editor.floating?.rect ?? editor.selection {
                         SelectionOutline(layout: layout, rect: rect, isFloating: editor.floating != nil)
                             .allowsHitTesting(false)
                     }
@@ -45,6 +56,15 @@ struct PatternCanvasArea: View {
                 // the draw gesture attached just before; `.subviews` only disables this one.
                 .gesture(drawGesture(layout: layout), including: drawingEnabled ? .all : .subviews)
                 .gesture(trackingTap(layout: layout), including: editor.isTracking ? .all : .subviews)
+                .simultaneousGesture(headerDrag(layout: layout))
+                .popover(isPresented: $showHeaderPopover, attachmentAnchor: .rect(.rect(popoverAnchor))) {
+                    if let header {
+                        LineEditPopover(pattern: $pattern, target: header) {
+                            showHeaderPopover = false
+                        }
+                        .presentationCompactAdaptation(.popover)
+                    }
+                }
                 .padding(24)
                 .frame(minWidth: geometry.size.width, minHeight: geometry.size.height)
             }
@@ -52,6 +72,11 @@ struct PatternCanvasArea: View {
         }
         .simultaneousGesture(magnifyGesture)
         .background(Color.gray.opacity(0.12))
+        .onChange(of: showHeaderPopover) { _, shown in
+            if !shown && !headerDragActive { header = nil }
+        }
+        .onChange(of: pattern.width) { _, _ in headerAnchorIndex = nil }
+        .onChange(of: pattern.height) { _, _ in headerAnchorIndex = nil }
         .onChange(of: isDragging) { _, dragging in
             if !dragging, let result = editor.dragEnded() {
                 pattern = result
@@ -73,11 +98,47 @@ struct PatternCanvasArea: View {
                 state = true
             }
             .onChanged { value in
-                guard let point = layout.cell(at: value.location, clamped: editor.isStroking) else { return }
+                // Drags that start on the row/column numbers select rows/columns instead.
+                guard editor.isStroking || layout.header(at: value.startLocation) == nil,
+                      let point = layout.cell(at: value.location, clamped: editor.isStroking) else { return }
                 if let placed = editor.dragChanged(to: point, pattern: pattern) {
                     pattern = placed
                 }
             }
+    }
+
+    /// Click a row/column number, drag along the numbers, or Shift-click (Mac) to pick
+    /// several; releasing opens the insert/remove popover.
+    private func headerDrag(layout: GridLayout) -> some Gesture {
+        DragGesture(minimumDistance: 0, coordinateSpace: .local)
+            .onChanged { value in
+                guard let start = layout.header(at: value.startLocation) else { return }
+                if !headerDragActive {
+                    // New click: Shift keeps the earlier anchor (same axis) to extend the range.
+                    headerDragActive = true
+                    if !(isShiftDown && headerAnchorAxis == start.axis && headerAnchorIndex != nil) {
+                        headerAnchorIndex = start.first
+                        headerAnchorAxis = start.axis
+                    }
+                    showHeaderPopover = false
+                }
+                let current = layout.index(along: start.axis, at: value.location)
+                header = GridHeader(axis: start.axis, from: headerAnchorIndex ?? start.first, to: current)
+            }
+            .onEnded { value in
+                headerDragActive = false
+                guard layout.header(at: value.startLocation) != nil, header != nil else { return }
+                popoverAnchor = CGRect(x: value.location.x - 4, y: value.location.y - 4, width: 8, height: 8)
+                showHeaderPopover = true
+            }
+    }
+
+    private var isShiftDown: Bool {
+        #if os(macOS)
+        return NSEvent.modifierFlags.contains(.shift)
+        #else
+        return false
+        #endif
     }
 
     private func trackingTap(layout: GridLayout) -> some Gesture {
