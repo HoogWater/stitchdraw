@@ -72,7 +72,7 @@ struct ToolButton: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help(helpText)
+        .hoverHelp(helpText)
         .accessibilityLabel(title)
     }
 }
@@ -271,7 +271,7 @@ struct PaletteGrid: View {
                 }
                 .disabled(pattern.palette.count <= 1)
             }
-            .help("\(entry.name): klik om met deze kleur te tekenen, klik nogmaals om hem te bewerken. Rechtsklik voor meer opties.")
+            .hoverHelp("\(entry.name): klik om met deze kleur te tekenen, klik nogmaals om hem te bewerken. Rechtsklik voor meer opties.")
         }
     }
 
@@ -288,7 +288,7 @@ struct PaletteGrid: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help("Kleur toevoegen: voegt een nieuwe kleur toe en opent de kleurkiezer")
+        .hoverHelp("Kleur toevoegen: voegt een nieuwe kleur toe en opent de kleurkiezer")
         .accessibilityLabel("Kleur toevoegen")
     }
 
@@ -307,7 +307,7 @@ struct PaletteGrid: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help("Garenkleur toevoegen: kies een kleur uit Scheepjes Catona, met nummer en naam")
+        .hoverHelp("Garenkleur toevoegen: kies een kleur uit Scheepjes Catona, met nummer en naam")
         .accessibilityLabel("Garenkleur toevoegen")
     }
 
@@ -375,7 +375,7 @@ struct StitchGrid: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .help("\(symbol.title): kies dit steeksymbool en klik of sleep in het patroon om het te plaatsen")
+            .hoverHelp("\(symbol.title): kies dit steeksymbool en klik of sleep in het patroon om het te plaatsen")
             .accessibilityLabel(symbol.title)
         }
         ToolButton(
@@ -434,7 +434,7 @@ struct SidePanel: View {
                     Toggle(isOn: $editor.mirror) {
                         Label("Spiegelen", systemImage: "arrow.left.and.right")
                     }
-                    .help("Spiegelen: alles wat je tekent verschijnt ook gespiegeld aan de andere kant van het midden, voor symmetrische patronen")
+                    .hoverHelp("Spiegelen: alles wat je tekent verschijnt ook gespiegeld aan de andere kant van het midden, voor symmetrische patronen")
                 }
                 if editor.tool == .select {
                     PanelSection("Selectie") {

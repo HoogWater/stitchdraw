@@ -14,6 +14,7 @@ struct EditorView: View {
     let title: String
 
     @State private var editor = EditorState()
+    @State private var hoverHelp = HoverHelpCenter()
     @State private var activeSheet: EditorSheet?
     @State private var exportFile: ExportFile?
     @State private var exportType: UTType = .png
@@ -55,6 +56,7 @@ struct EditorView: View {
         }
         .onDrop(of: [.image, .fileURL], isTargeted: nil, perform: handleDrop)
         .toolbar { toolbarContent }
+        .hoverHelpOverlay(hoverHelp)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
@@ -160,14 +162,14 @@ struct EditorView: View {
             } label: {
                 Label("Ongedaan maken", systemImage: "arrow.uturn.backward")
             }
-            .help("Ongedaan maken (⌘Z): zet de laatste wijziging terug")
+            .hoverHelp("Ongedaan maken (⌘Z): zet de laatste wijziging terug", inToolbar: true)
 
             Button {
                 undoManager?.redo()
             } label: {
                 Label("Opnieuw", systemImage: "arrow.uturn.forward")
             }
-            .help("Opnieuw (⇧⌘Z): voert een ongedaan gemaakte wijziging opnieuw uit")
+            .hoverHelp("Opnieuw (⇧⌘Z): voert een ongedaan gemaakte wijziging opnieuw uit", inToolbar: true)
 
             if !isCompact {
                 Button {
@@ -176,7 +178,7 @@ struct EditorView: View {
                     Label("Uitzoomen", systemImage: "minus.magnifyingglass")
                 }
                 .keyboardShortcut("-", modifiers: .command)
-                .help("Uitzoomen (⌘−): kleinere hokjes, meer van het patroon in beeld")
+                .hoverHelp("Uitzoomen (⌘−): kleinere hokjes, meer van het patroon in beeld", inToolbar: true)
 
                 Button {
                     editor.zoom(by: 1.25)
@@ -184,7 +186,7 @@ struct EditorView: View {
                     Label("Inzoomen", systemImage: "plus.magnifyingglass")
                 }
                 .keyboardShortcut("+", modifiers: .command)
-                .help("Inzoomen (⌘+): grotere hokjes, handig voor details")
+                .hoverHelp("Inzoomen (⌘+): grotere hokjes, handig voor details", inToolbar: true)
 
                 Button {
                     editor.zoomToFit(document.pattern)
@@ -192,13 +194,13 @@ struct EditorView: View {
                     Label("Passend maken", systemImage: "arrow.up.left.and.down.right.magnifyingglass")
                 }
                 .keyboardShortcut("0", modifiers: .command)
-                .help("Zoom zodat het hele patroon in het venster past (⌘0)")
+                .hoverHelp("Zoom zodat het hele patroon in het venster past (⌘0)", inToolbar: true)
             }
 
             Toggle(isOn: $editor.isTracking) {
                 Label("Volgmodus", systemImage: "flag")
             }
-            .help("Volgmodus: werk rij voor rij. Toont per rij hoeveel steken van elke kleur, in leesrichting. Klik op een rij om daarheen te springen.")
+            .hoverHelp("Volgmodus: werk rij voor rij. Toont per rij hoeveel steken van elke kleur, in leesrichting. Klik op een rij om daarheen te springen.", inToolbar: true)
 
             patternMenu
         }
@@ -276,7 +278,7 @@ struct EditorView: View {
         } label: {
             Label("Patroon", systemImage: "ellipsis.circle")
         }
-        .help("Patroon: instellingen en afmetingen, afbeelding importeren, exporteren, spiegelen, draaien en wissen")
+        .hoverHelp("Patroon: instellingen en afmetingen, afbeelding importeren, exporteren, spiegelen, draaien en wissen", inToolbar: true)
     }
 
     private func export(as type: UTType) {
