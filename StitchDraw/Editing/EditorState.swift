@@ -30,6 +30,32 @@ enum Tool: String, CaseIterable, Identifiable {
         }
     }
 
+    /// Longer explanation shown when hovering over the tool button.
+    var helpText: String {
+        switch self {
+        case .select:
+            return "Selecteren: sleep over het patroon om een deel te selecteren. Daarna kun je het verplaatsen, knippen, kopiëren, plakken, spiegelen of draaien (⌘X, ⌘C, ⌘V)."
+        case .pencil:
+            return "Potlood: klik of sleep om hokjes in de gekozen kleur te kleuren."
+        case .eraser:
+            return "Gum: klik of sleep om hokjes leeg te maken (kleur én steeksymbool)."
+        case .fill:
+            return "Vullen: kleurt een heel aaneengesloten vlak van dezelfde kleur in één keer."
+        case .line:
+            return "Lijn: sleep van begin- naar eindpunt voor een rechte lijn."
+        case .rectangle:
+            return "Rechthoek: sleep van hoek tot hoek voor de rand van een rechthoek."
+        case .filledRectangle:
+            return "Gevulde rechthoek: sleep van hoek tot hoek voor een volledig gekleurde rechthoek."
+        case .eyedropper:
+            return "Pipet: klik op een hokje om die kleur te kiezen; daarna ga je verder met het potlood."
+        case .stitch:
+            return "Steeksymbool: plaatst het gekozen steeksymbool (bijv. vaste of stokje) in de hokjes waar je klikt of sleept."
+        case .pan:
+            return "Verschuiven: sleep om door het patroon te bewegen zonder te tekenen."
+        }
+    }
+
     var systemImage: String {
         switch self {
         case .select: return "rectangle.dashed"

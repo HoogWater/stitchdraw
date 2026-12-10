@@ -35,19 +35,23 @@ struct SwatchView: View {
 struct ToolButton: View {
     let systemImage: String
     let title: String
+    /// Hover text; defaults to the title.
+    let helpText: String
     let isSelected: Bool
     let action: () -> Void
 
     init(tool: Tool, isSelected: Bool, action: @escaping () -> Void) {
         self.systemImage = tool.systemImage
         self.title = tool.title
+        self.helpText = tool.helpText
         self.isSelected = isSelected
         self.action = action
     }
 
-    init(systemImage: String, title: String, isSelected: Bool, action: @escaping () -> Void) {
+    init(systemImage: String, title: String, helpText: String? = nil, isSelected: Bool, action: @escaping () -> Void) {
         self.systemImage = systemImage
         self.title = title
+        self.helpText = helpText ?? title
         self.isSelected = isSelected
         self.action = action
     }
@@ -68,7 +72,7 @@ struct ToolButton: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help(title)
+        .help(helpText)
         .accessibilityLabel(title)
     }
 }
@@ -151,13 +155,13 @@ struct SelectionControls: View {
     @ViewBuilder
     private func buttons(_ actions: SelectionActions) -> some View {
         let hasSelection = actions.hasSelection
-        actionButton("scissors", "Knippen (⌘X)", enabled: hasSelection, action: actions.cut)
-        actionButton("doc.on.doc", "Kopiëren (⌘C)", enabled: hasSelection, action: actions.copy)
-        actionButton("doc.on.clipboard", "Plakken (⌘V)", enabled: actions.canPaste, action: actions.paste)
-        actionButton("arrow.left.and.right.righttriangle.left.righttriangle.right", "Horizontaal spiegelen (⇧⌘H)", enabled: hasSelection, action: actions.flipHorizontally)
-        actionButton("arrow.up.and.down.righttriangle.up.righttriangle.down", "Verticaal spiegelen (⇧⌘V)", enabled: hasSelection, action: actions.flipVertically)
-        actionButton("rotate.right", "Rechtsom draaien (⇧⌘R)", enabled: hasSelection, action: actions.rotateClockwise)
-        actionButton("trash", "Selectie wissen", enabled: hasSelection, action: actions.deleteSelection)
+        actionButton("scissors", "Knippen (⌘X): kopieert de selectie en maakt het gebied leeg", enabled: hasSelection, action: actions.cut)
+        actionButton("doc.on.doc", "Kopiëren (⌘C): kopieert de selectie, ook om in een ander patroon te plakken", enabled: hasSelection, action: actions.copy)
+        actionButton("doc.on.clipboard", "Plakken (⌘V): plakt als los stuk dat je kunt verslepen, spiegelen en daarna plaatsen", enabled: actions.canPaste, action: actions.paste)
+        actionButton("arrow.left.and.right.righttriangle.left.righttriangle.right", "Horizontaal spiegelen (⇧⌘H): links en rechts omwisselen; kabels en minderingen wisselen mee", enabled: hasSelection, action: actions.flipHorizontally)
+        actionButton("arrow.up.and.down.righttriangle.up.righttriangle.down", "Verticaal spiegelen (⇧⌘V): boven en onder omwisselen", enabled: hasSelection, action: actions.flipVertically)
+        actionButton("rotate.right", "Rechtsom draaien (⇧⌘R): een kwartslag met de klok mee", enabled: hasSelection, action: actions.rotateClockwise)
+        actionButton("trash", "Selectie wissen: maakt de geselecteerde hokjes leeg", enabled: hasSelection, action: actions.deleteSelection)
         actionButton("square.dashed.inset.filled", "Alles selecteren (⌘A)", enabled: true, action: actions.selectAll)
     }
 
@@ -267,7 +271,7 @@ struct PaletteGrid: View {
                 }
                 .disabled(pattern.palette.count <= 1)
             }
-            .help(entry.name)
+            .help("\(entry.name): klik om met deze kleur te tekenen, klik nogmaals om hem te bewerken. Rechtsklik voor meer opties.")
         }
     }
 
@@ -284,7 +288,7 @@ struct PaletteGrid: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help("Kleur toevoegen")
+        .help("Kleur toevoegen: voegt een nieuwe kleur toe en opent de kleurkiezer")
         .accessibilityLabel("Kleur toevoegen")
     }
 
@@ -303,7 +307,7 @@ struct PaletteGrid: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help("Garenkleur toevoegen (Scheepjes Catona …)")
+        .help("Garenkleur toevoegen: kies een kleur uit Scheepjes Catona, met nummer en naam")
         .accessibilityLabel("Garenkleur toevoegen")
     }
 
@@ -371,12 +375,13 @@ struct StitchGrid: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .help(symbol.title)
+            .help("\(symbol.title): kies dit steeksymbool en klik of sleep in het patroon om het te plaatsen")
             .accessibilityLabel(symbol.title)
         }
         ToolButton(
             systemImage: "xmark.square",
             title: "Symbool wissen",
+            helpText: "Symbool wissen: klik of sleep om steeksymbolen weg te halen; de kleur blijft staan",
             isSelected: editor.tool == .stitch && editor.stitch == nil
         ) {
             editor.stitch = nil
@@ -429,7 +434,7 @@ struct SidePanel: View {
                     Toggle(isOn: $editor.mirror) {
                         Label("Spiegelen", systemImage: "arrow.left.and.right")
                     }
-                    .help("Tekent tegelijk gespiegeld rond het midden")
+                    .help("Spiegelen: alles wat je tekent verschijnt ook gespiegeld aan de andere kant van het midden, voor symmetrische patronen")
                 }
                 if editor.tool == .select {
                     PanelSection("Selectie") {

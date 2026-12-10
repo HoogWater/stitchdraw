@@ -160,12 +160,14 @@ struct EditorView: View {
             } label: {
                 Label("Ongedaan maken", systemImage: "arrow.uturn.backward")
             }
+            .help("Ongedaan maken (⌘Z): zet de laatste wijziging terug")
 
             Button {
                 undoManager?.redo()
             } label: {
                 Label("Opnieuw", systemImage: "arrow.uturn.forward")
             }
+            .help("Opnieuw (⇧⌘Z): voert een ongedaan gemaakte wijziging opnieuw uit")
 
             if !isCompact {
                 Button {
@@ -174,6 +176,7 @@ struct EditorView: View {
                     Label("Uitzoomen", systemImage: "minus.magnifyingglass")
                 }
                 .keyboardShortcut("-", modifiers: .command)
+                .help("Uitzoomen (⌘−): kleinere hokjes, meer van het patroon in beeld")
 
                 Button {
                     editor.zoom(by: 1.25)
@@ -181,6 +184,7 @@ struct EditorView: View {
                     Label("Inzoomen", systemImage: "plus.magnifyingglass")
                 }
                 .keyboardShortcut("+", modifiers: .command)
+                .help("Inzoomen (⌘+): grotere hokjes, handig voor details")
 
                 Button {
                     editor.zoomToFit(document.pattern)
@@ -194,7 +198,7 @@ struct EditorView: View {
             Toggle(isOn: $editor.isTracking) {
                 Label("Volgmodus", systemImage: "flag")
             }
-            .help("Rij voor rij volgen tijdens het breien of haken")
+            .help("Volgmodus: werk rij voor rij. Toont per rij hoeveel steken van elke kleur, in leesrichting. Klik op een rij om daarheen te springen.")
 
             patternMenu
         }
@@ -272,6 +276,7 @@ struct EditorView: View {
         } label: {
             Label("Patroon", systemImage: "ellipsis.circle")
         }
+        .help("Patroon: instellingen en afmetingen, afbeelding importeren, exporteren, spiegelen, draaien en wissen")
     }
 
     private func export(as type: UTType) {
