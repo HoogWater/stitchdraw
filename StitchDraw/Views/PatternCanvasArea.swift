@@ -69,6 +69,14 @@ struct PatternCanvasArea: View {
                 .frame(minWidth: geometry.size.width, minHeight: geometry.size.height)
             }
             .scrollDisabled(scrollLocked)
+            .onChange(of: geometry.size, initial: true) { _, size in
+                editor.viewportSize = size
+                // Fit the pattern to the window once, as soon as the real size is known.
+                if !editor.didInitialFit, size.width > EditorState.canvasChrome, size.height > EditorState.canvasChrome {
+                    editor.didInitialFit = true
+                    editor.zoomToFit(pattern)
+                }
+            }
         }
         .simultaneousGesture(magnifyGesture)
         .background(Color.gray.opacity(0.12))

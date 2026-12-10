@@ -102,6 +102,27 @@ final class EditorState {
 
     var isStroking: Bool { stroke != nil || selectDrag != nil }
 
+    /// Size of the visible canvas area, kept up to date by the canvas view.
+    var viewportSize: CGSize = .zero
+    /// Whether the pattern has been fitted to the window once (on opening).
+    var didInitialFit = false
+
+    /// Space around the grid: the canvas padding plus the row/column number margins.
+    static let canvasChrome: CGFloat = 2 * 24 + 2 * 30
+
+    /// Zooms so the whole pattern fits in the visible canvas area.
+    func zoomToFit(_ pattern: Pattern) {
+        guard viewportSize.width > Self.canvasChrome, viewportSize.height > Self.canvasChrome else { return }
+        let availableWidth = viewportSize.width - Self.canvasChrome
+        let availableHeight = viewportSize.height - Self.canvasChrome
+        let aspect = CGFloat(max(0.2, pattern.cellAspect))
+        let byWidth = availableWidth / CGFloat(max(pattern.width, 1))
+        let byHeight = availableHeight * aspect / CGFloat(max(pattern.height, 1))
+        // Small patterns don't need to become huge.
+        let fitted = min(byWidth, byHeight, 40).rounded(.down)
+        cellWidth = min(max(fitted, Self.minCellWidth), Self.maxCellWidth)
+    }
+
     func zoom(by factor: CGFloat) {
         cellWidth = min(max(cellWidth * factor, Self.minCellWidth), Self.maxCellWidth)
     }

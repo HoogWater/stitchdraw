@@ -75,6 +75,7 @@ struct EditorView: View {
                     document.pattern = newPattern
                     editor.colorIndex = 0
                     editor.tool = .pencil
+                    editor.zoomToFit(newPattern)
                 }
             }
         }
@@ -93,7 +94,6 @@ struct EditorView: View {
         }
         .onAppear {
             editor.clampColor(paletteCount: document.pattern.palette.count)
-            editor.cellWidth = initialCellWidth
         }
         .onChange(of: document.pattern.palette.count) { _, count in
             editor.clampColor(paletteCount: count)
@@ -152,13 +152,6 @@ struct EditorView: View {
         SelectionActions(pattern: $document.pattern, editor: editor)
     }
 
-    /// Start zoomed so that medium patterns fit nicely.
-    private var initialCellWidth: CGFloat {
-        let longest = CGFloat(max(document.pattern.width, document.pattern.height))
-        let target: CGFloat = isCompact ? 360 : 800
-        return min(max(target / longest, 8), 30)
-    }
-
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
@@ -188,6 +181,14 @@ struct EditorView: View {
                     Label("Inzoomen", systemImage: "plus.magnifyingglass")
                 }
                 .keyboardShortcut("+", modifiers: .command)
+
+                Button {
+                    editor.zoomToFit(document.pattern)
+                } label: {
+                    Label("Passend maken", systemImage: "arrow.up.left.and.down.right.magnifyingglass")
+                }
+                .keyboardShortcut("0", modifiers: .command)
+                .help("Zoom zodat het hele patroon in het venster past (⌘0)")
             }
 
             Toggle(isOn: $editor.isTracking) {
@@ -211,6 +212,11 @@ struct EditorView: View {
                     editor.zoom(by: 1 / 1.25)
                 } label: {
                     Label("Uitzoomen", systemImage: "minus.magnifyingglass")
+                }
+                Button {
+                    editor.zoomToFit(document.pattern)
+                } label: {
+                    Label("Passend maken", systemImage: "arrow.up.left.and.down.right.magnifyingglass")
                 }
                 Divider()
             }
