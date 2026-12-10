@@ -9,6 +9,7 @@ struct YarnPickerView: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage("lastYarnLine") private var lineID = YarnLine.all.first?.id ?? ""
     @State private var search = ""
+    @State private var hoverHelp = HoverHelpCenter()
 
     private var line: YarnLine? {
         YarnLine.line(withID: lineID) ?? YarnLine.all.first
@@ -58,6 +59,7 @@ struct YarnPickerView: View {
                 }
             }
         }
+        .hoverHelpOverlay(hoverHelp)
         #if os(macOS)
         .frame(minWidth: 560, minHeight: 620)
         #endif
@@ -94,7 +96,9 @@ struct YarnPickerView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help(added ? "Staat al in het palet" : "Aan het palet toevoegen")
+        .hoverHelp(added
+            ? "\(color.number) \(color.name) staat al in het palet. Klik om hem te kiezen."
+            : "\(color.number) \(color.name): klik om aan het palet toe te voegen")
     }
 
     private func paletteIndex(of color: YarnColor) -> Int? {

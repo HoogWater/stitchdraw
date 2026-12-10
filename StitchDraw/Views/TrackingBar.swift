@@ -19,7 +19,7 @@ struct TrackingBar: View {
                     Image(systemName: "chevron.backward.circle.fill").font(.title2)
                 }
                 .disabled(number <= 1)
-                .help("Vorige rij")
+                .hoverHelp("Vorige rij: ga één rij terug")
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Rij \(number) van \(pattern.height)")
@@ -36,14 +36,14 @@ struct TrackingBar: View {
                     Image(systemName: "chevron.forward.circle.fill").font(.title2)
                 }
                 .disabled(number >= pattern.height)
-                .help("Volgende rij")
+                .hoverHelp("Volgende rij: ga naar de volgende rij als je deze af hebt")
 
                 Spacer()
 
                 Button(action: onClose) {
                     Image(systemName: "xmark.circle").font(.title3)
                 }
-                .help("Volgmodus sluiten")
+                .hoverHelp("Volgmodus sluiten en verder tekenen")
             }
             .buttonStyle(.plain)
 

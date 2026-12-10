@@ -40,6 +40,7 @@ struct ImageImportView: View {
     @State private var isWorking = false
     @State private var errorMessage: String?
     @State private var backgroundMessage: String?
+    @State private var hoverHelp = HoverHelpCenter()
 
     private struct Parameters: Equatable {
         let options: ImageConverter.Options
@@ -77,12 +78,14 @@ struct ImageImportView: View {
 
                 Section {
                     Stepper("Breedte: \(options.columns) steken", value: $options.columns, in: 5...300, step: 5)
+                        .hoverHelp("Hoeveel steken breed het patroon wordt. De hoogte volgt uit de verhouding van de afbeelding.")
                     Picker("Kleuren", selection: $colorMode) {
                         ForEach(ColorMode.allCases) { mode in
                             Text(mode.title).tag(mode)
                         }
                     }
                     .pickerStyle(.segmented)
+                    .hoverHelp("Automatisch: kiest zelf de best passende kleuren. Garen: kiest uit Scheepjes Catona. Mijn kleuren: gebruikt alleen het palet van dit patroon.")
                     if colorMode == .yarn && YarnLine.all.count > 1 {
                         Picker("Garen", selection: $yarnLineID) {
                             ForEach(YarnLine.all) { line in
@@ -92,6 +95,7 @@ struct ImageImportView: View {
                     }
                     if colorMode != .mine {
                         Stepper("Aantal kleuren: \(options.colorCount)", value: $options.colorCount, in: 2...40)
+                            .hoverHelp("Minder kleuren geeft een rustiger patroon dat makkelijker te maken is.")
                     }
                     if let preview {
                         Text("Resultaat: \(preview.width) × \(preview.height) steken, \(preview.usageCounts().filter { $0 > 0 }.count) kleuren")
@@ -111,6 +115,7 @@ struct ImageImportView: View {
 
                 Section {
                     Toggle("Achtergrond verwijderen", isOn: $removeBackground)
+                        .hoverHelp("Zoekt het onderwerp van de foto, haalt de rest weg en snijdt het patroon bij tot het onderwerp. De achtergrond wordt lege hokjes.")
                     if let backgroundMessage {
                         Text(backgroundMessage).foregroundStyle(.orange)
                     }
@@ -119,9 +124,13 @@ struct ImageImportView: View {
                             Text(level.title).tag(level)
                         }
                     }
+                    .hoverHelp("Vervangt losse steken die nergens bij aansluiten door de kleur eromheen. Sterk ruimt ook kleine stukjes van twee steken op.")
                     slider("Helderheid", value: $options.brightness, in: -0.5...0.5)
+                        .hoverHelp("Maakt de afbeelding lichter of donkerder voordat hij wordt omgezet.")
                     slider("Contrast", value: $options.contrast, in: 0.5...2)
+                        .hoverHelp("Meer contrast maakt het verschil tussen licht en donker groter, zodat vormen duidelijker worden.")
                     slider("Verzadiging", value: $options.saturation, in: 0...2)
+                        .hoverHelp("Meer verzadiging geeft feller kleuren; naar links wordt het grijzer.")
                     Button("Aanpassingen herstellen") {
                         options.brightness = 0
                         options.contrast = 1
@@ -196,6 +205,7 @@ struct ImageImportView: View {
                 await regenerate()
             }
         }
+        .hoverHelpOverlay(hoverHelp)
         #if os(macOS)
         .frame(minWidth: 500, minHeight: 720)
         #endif
